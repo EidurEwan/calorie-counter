@@ -1,0 +1,14 @@
+@media (max-width: 340px) {
+  .dial-number { font-size: 2.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media (forced-colors: active) {
+  .btn, .shortcut { border-color: ButtonText; }
+  .shortcut[aria-pressed='true'] { border: 3px solid Highlight; }
+  .choice-option input { appearance: auto; }
+  .sheet { border: 1px solid CanvasText; }
+  .dial circle { stroke: Highlight; }
+  .macro-fill, .day-mark.near { forced-color-adjust: none; }
+}

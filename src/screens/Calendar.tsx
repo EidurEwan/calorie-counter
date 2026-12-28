@@ -104,6 +104,7 @@ function Summary({ stats }: { stats: MonthStats }) {
   return (
     <section className="month-summary">
       <p className="month-lead"><strong>{logged} of {possible}</strong> {possible === 1 ? 'day' : 'days'} logged</p>
+      <div className="month-track" aria-hidden="true"><div className="month-fill" style={{ width: `${Math.min(1, logged / possible) * 100}%` }} /></div>
       {finished > 0 ? (
         <dl>
           <div><dt>Within 10% of target</dt><dd>{nearTarget} of {finished}</dd></div>

@@ -21,15 +21,17 @@ export function EditSheet({ entry, onClose, onSaved, onDeleted }: Props) {
           />
         )}
         {removal.error && <p className="error-text" role="alert">{removal.error}</p>}
-        <Button
-          variant="quiet" disabled={removal.busy}
-          onClick={() => void removal.run(
-            async () => { await deleteEntry(entry.id); onDeleted(entry); },
-            'Couldn’t delete this entry. Try again.',
-          )}
-        >
-          Delete entry
-        </Button>
+        <div className="entry-remove">
+          <Button
+            variant="quiet" disabled={removal.busy}
+            onClick={() => void removal.run(
+              async () => { await deleteEntry(entry.id); onDeleted(entry); },
+              'Couldn’t delete this entry. Try again.',
+            )}
+          >
+            Delete entry
+          </Button>
+        </div>
       </div>
     </Sheet>
   );

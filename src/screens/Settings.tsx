@@ -57,19 +57,31 @@ export function Settings({ profile, targets, onChanged, onClose }: Props) {
 
       <section className="stack">
         <h2>Daily targets</h2>
-        <dl className="rows">
-          <div><dt>Calories</dt><dd>{formatWhole(kcal)} kcal</dd></div>
-          <div><dt>Protein</dt><dd>{formatWhole(protein)} g</dd></div>
-          <div><dt>Goal</dt><dd>{goalLabel(profile.goal)}</dd></div>
-          <div><dt>Weight</dt><dd>{formatAmount(profile.weightKg)} kg</dd></div>
+        <dl className="settings-targets">
+          <div className="settings-figure"><dt>Calories</dt><dd>{formatWhole(kcal)} <span>kcal</span></dd></div>
+          <div className="settings-figure"><dt>Protein</dt><dd>{formatWhole(protein)} <span>g</span></dd></div>
+          <div className="settings-detail"><dt>Goal</dt><dd>{goalLabel(profile.goal)}</dd></div>
+          <div className="settings-detail"><dt>Weight</dt><dd>{formatAmount(profile.weightKg)} kg</dd></div>
         </dl>
-        <div role="status">{saved && <p className="hint">Saved. New targets apply from today, and earlier days keep theirs.</p>}</div>
-        <Button onClick={() => { setSaved(false); setView('details'); }}>Update goal or body details</Button>
-        <Button onClick={() => { setSaved(false); setView('targets'); }}>Set targets myself</Button>
+        <div role="status">{saved && <p className="settings-status done"><StatusIcon done />Saved. New targets apply from today, and earlier days keep theirs.</p>}</div>
+        <div className="settings-actions">
+          <Button onClick={() => { setSaved(false); setView('details'); }}>Update goal or body details</Button>
+          <Button onClick={() => { setSaved(false); setView('targets'); }}>Set targets myself</Button>
+        </div>
       </section>
 
       <Backup onRestored={onChanged} />
     </main>
+  );
+}
+
+/** A tick in a circle when done, otherwise an exclamation mark. */
+function StatusIcon({ done }: { done?: boolean }) {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d={done ? 'm8 12.5 2.75 2.75L16 9.5' : 'M12 7.5v5.5M12 16.25v.01'} />
+    </svg>
   );
 }
 
@@ -135,9 +147,14 @@ function Backup({ onRestored }: { onRestored(): Promise<void> }) {
     <section className="stack">
       <h2>Backup</h2>
       <p>Your log is stored only on this phone. A backup is a file with your foods, log, body details and targets.</p>
-      <p className="hint">{last ? `Last backup: ${niceDate(last)}` : 'No backup made on this phone yet'}</p>
-      <Button variant="primary" disabled={!ready} onClick={() => void save()}>Save a backup</Button>
-      <Button onClick={() => file.current?.click()}>Restore a backup</Button>
+      <p className={last ? 'settings-status done' : 'settings-status'}>
+        <StatusIcon done={Boolean(last)} />
+        {last ? `Last backup: ${niceDate(last)}` : 'No backup made on this phone yet'}
+      </p>
+      <div className="settings-actions">
+        <Button variant="primary" disabled={!ready} onClick={() => void save()}>Save a backup</Button>
+        <Button onClick={() => file.current?.click()}>Restore a backup</Button>
+      </div>
       <input
         ref={file} type="file" accept=".json,application/json" hidden aria-label="Backup file"
         onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ''; }}

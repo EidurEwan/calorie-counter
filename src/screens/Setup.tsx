@@ -98,23 +98,31 @@ export function Setup({ onDone, initial, onCancel, submitLabel = 'Start' }: Setu
         </p>
       </header>
       <form className="stack" onSubmit={submit} noValidate>
-        <Choice
-          legend="Sex" hint="The calorie formula uses different values for each." inline error={errors.sex}
-          value={sex} onChange={(v) => { setSex(v); clear('sex'); }}
-          options={[{ value: 'female', label: 'Female' }, { value: 'male', label: 'Male' }]}
-        />
-        <Field label="Age" suffix="years" inputMode="numeric" {...bind('age')} />
-        <Field label="Height" suffix="cm" inputMode="decimal" {...bind('heightCm')} />
-        <Field label="Weight" suffix="kg" inputMode="decimal" {...bind('weightKg')} />
-        <Choice
-          legend="A normal day" hint="Leave workouts out. You add those separately when you do them."
-          error={errors.activity} value={activity} options={activities}
-          onChange={(v) => { setActivity(v); clear('activity'); }}
-        />
-        <Choice
-          legend="Goal" error={errors.goal} value={goal} options={goals}
-          onChange={(v) => { setGoal(v); clear('goal'); }}
-        />
+        <div className="setup-group">
+          <Choice
+            legend="Sex" hint="The calorie formula uses different values for each." inline error={errors.sex}
+            value={sex} onChange={(v) => { setSex(v); clear('sex'); }}
+            options={[{ value: 'female', label: 'Female' }, { value: 'male', label: 'Male' }]}
+          />
+          <Field label="Age" suffix="years" inputMode="numeric" {...bind('age')} />
+          <div className="setup-pair">
+            <Field label="Height" suffix="cm" inputMode="decimal" {...bind('heightCm')} />
+            <Field label="Weight" suffix="kg" inputMode="decimal" {...bind('weightKg')} />
+          </div>
+        </div>
+        <div className="setup-group setup-topic">
+          <Choice
+            legend="A normal day" hint="Leave workouts out. You add those separately when you do them."
+            error={errors.activity} value={activity} options={activities}
+            onChange={(v) => { setActivity(v); clear('activity'); }}
+          />
+        </div>
+        <div className="setup-group setup-topic">
+          <Choice
+            legend="Goal" error={errors.goal} value={goal} options={goals}
+            onChange={(v) => { setGoal(v); clear('goal'); }}
+          />
+        </div>
         <div className="button-row">
           {onCancel && <Button onClick={onCancel}>Cancel</Button>}
           <Button type="submit" variant="primary">See my targets</Button>
@@ -175,6 +183,7 @@ export function TargetStep({ profile, submitLabel, current, onBack, onDone }: Ta
       </header>
       <form className="stack" onSubmit={submit} noValidate>
         <Field
+          className="field-lead setup-result setup-result-main"
           label="Calories" suffix="kcal" inputMode="numeric" value={text} error={error}
           hint={`Suggested: ${formatWhole(suggestion.kcal)} kcal. Change it if you already have a target.`}
           onChange={(e) => { setText(e.target.value); setError(undefined); }}
@@ -188,6 +197,7 @@ export function TargetStep({ profile, submitLabel, current, onBack, onDone }: Ta
           )}
         </div>
         <Field
+          className="field-lead setup-result"
           label="Protein" suffix="g" inputMode="numeric" value={proteinText} error={proteinError}
           hint={`Suggested: ${formatWhole(suggestedProtein)} g, based on ${formatAmount(PROTEIN_PER_KG[profile.goal])} g per kg of body weight${profile.weightKg > 25 * (profile.heightCm / 100) ** 2 ? ', adjusted for your height' : ''}.`}
           onChange={(e) => { setProteinText(e.target.value); setProteinError(undefined); }}

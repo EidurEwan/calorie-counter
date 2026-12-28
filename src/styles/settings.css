@@ -1,0 +1,52 @@
+/* Setup and settings */
+.setup { gap: 2rem; }
+.setup-intro { gap: 0.75rem; padding-top: 0.75rem; }
+.setup-intro h1 { font-size: 2rem; line-height: 1.15; letter-spacing: -0.02em; }
+.setup-intro .hint { font-size: 1rem; }
+.setup-group { display: grid; gap: 1.5rem; }
+.setup-group + .setup-group { padding-top: 1.75rem; border-top: 1px solid var(--edge-soft); }
+.setup-topic legend { font-size: 1.25rem; font-weight: 600; line-height: 1.25; }
+.setup-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+
+/* The result: calories lead, protein follows. */
+.setup .setup-result label { font-size: 1.125rem; font-weight: 600; }
+.setup .setup-result .field-box { border-radius: 20px; }
+.setup .setup-result input { min-height: 68px; padding-left: 1.25rem; border-radius: 19px; font-size: 2rem; }
+.setup .setup-result .field-suffix { padding-right: 1.25rem; font-size: 1.125rem; }
+.setup .setup-result-main input { min-height: 92px; font-size: 3rem; letter-spacing: -0.02em; }
+
+/* Settings */
+.settings h2 { font-size: 1.25rem; }
+.settings > section + section { padding-top: 2rem; border-top: 1px solid var(--edge-soft); }
+.settings-actions { display: grid; gap: 0.75rem; }
+.settings-targets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1rem;
+  padding: 1rem 1.25rem 0.5rem;
+  border-radius: var(--radius-lg);
+  background: var(--well);
+  box-shadow: var(--pressed);
+}
+.settings-targets dt { color: var(--muted); }
+.settings-targets dd { font-weight: 500; font-variant-numeric: tabular-nums; }
+.settings-figure { padding-bottom: 0.875rem; }
+.settings-figure dt { font-size: 0.875rem; }
+.settings-figure dd { font-size: 1.875rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
+.settings-figure dd span { color: var(--muted); font-size: 1rem; font-weight: 400; letter-spacing: 0; }
+.settings-detail {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--shade);
+}
+.settings-detail dd { text-align: right; }
+.settings-status { display: flex; align-items: flex-start; gap: 0.625rem; font-weight: 500; }
+.settings-status .icon { flex: none; color: var(--muted); }
+.settings-status.done .icon { color: var(--accent); }
+
+/* Edit sheet */
+.entry-remove { display: grid; justify-items: center; margin-top: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--edge-soft); }
+.entry-remove .btn:not(:disabled) { color: var(--error); }

@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Food, Nutrition } from '../types';
 import { localDate } from '../lib/calc';
 import { addEntry, addFood, logFood, recentFoods } from '../lib/db';
-import { Button, FoodForm, PortionPicker, Sheet, formatAmount, formatWhole, useSave } from '../ui';
+import { Button, FoodForm, PortionPicker, Sheet, formatAmount, useSave } from '../ui';
 import { CaloriesForm } from './CaloriesForm';
-import { FoodSearch } from './FoodSearch';
+import { FoodRow, FoodSearch } from './FoodSearch';
 
 type Step = 'menu' | 'search' | 'quick' | 'custom' | 'exercise';
 type View = { name: Step } | { name: 'portion'; food: Food; from: Step };
@@ -60,9 +60,18 @@ export function AddSheet({ title, onScan, onClose, onLogged, at }: AddSheetProps
             Search foods
           </Button>
           <div className="add-actions">
-            <Button onClick={() => setView({ name: 'quick' })}>Quick add</Button>
-            <Button onClick={() => setView({ name: 'custom' })}>New food</Button>
-            <Button onClick={() => setView({ name: 'exercise' })}>Exercise</Button>
+            <Button className="add-tile" onClick={() => setView({ name: 'quick' })}>
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" className="icon"><path d="M13 3.5 6 13.5h5l-1 7 7.5-10.5h-5.2z" /></svg>
+              Quick add
+            </Button>
+            <Button className="add-tile" onClick={() => setView({ name: 'custom' })}>
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" className="icon"><path d="M18.5 11V6A1.5 1.5 0 0 0 17 4.5H7A1.5 1.5 0 0 0 5.5 6v12A1.5 1.5 0 0 0 7 19.5h4.5M9 9h6M9 12.5h3M17 14v6M14 17h6" /></svg>
+              New food
+            </Button>
+            <Button className="add-tile" onClick={() => setView({ name: 'exercise' })}>
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" className="icon"><path d="M8.5 12h7M8.5 7v10M15.5 7v10M5.5 9v6M18.5 9v6M3.5 11v2M20.5 11v2" /></svg>
+              Exercise
+            </Button>
           </div>
           <section className="recent">
             <h3>Recent foods</h3>
@@ -79,15 +88,7 @@ export function AddSheet({ title, onScan, onClose, onLogged, at }: AddSheetProps
             {Array.isArray(foods) && foods.length > 0 && (
               <ul>
                 {foods.map((food) => (
-                  <li key={food.id}>
-                    <button type="button" className="recent-food" onClick={() => setView({ name: 'portion', food, from: 'menu' })}>
-                      <span>
-                        {food.name}
-                        {food.brand && <span className="entry-detail">{food.brand}</span>}
-                      </span>
-                      <span className="hint">{formatWhole(food.per100.kcal)} kcal per 100 {food.unit}</span>
-                    </button>
-                  </li>
+                  <li key={food.id}><FoodRow food={food} onPick={() => setView({ name: 'portion', food, from: 'menu' })} /></li>
                 ))}
               </ul>
             )}

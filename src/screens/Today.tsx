@@ -215,7 +215,11 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
           <section className="timeline-section">
             <h2>{past ? 'Logged this day' : 'Logged today'}</h2>
             {shown.entries.length === 0 ? (
-              <p className="hint">{past ? 'Nothing logged. Anything you add now goes on this day.' : 'Nothing yet. Tap + to add food or exercise.'}</p>
+              <div className="timeline-empty">
+                <p>{past ? 'Nothing logged. Anything you add now goes on this day.' : 'Nothing yet. Tap + to add food or exercise.'}</p>
+                {/* The plus sits straight below, in the middle of the nav bar. */}
+                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" className="icon"><path d="M12 4.5v15M5.5 13l6.5 6.5 6.5-6.5" /></svg>
+              </div>
             ) : (
               <ol className="timeline">
                 {shown.entries.map((entry) => (
@@ -261,15 +265,27 @@ function EntryRow({ entry, onOpen }: { entry: LogEntry; onOpen(): void }) {
   const time = new Date(entry.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   return (
     <button type="button" className="entry" onClick={onOpen}>
+      <span className={`entry-icon entry-icon-${entry.kind}`}><KindIcon kind={entry.kind} /></span>
       <span className="entry-time">{time}</span>{' '}
       <span className="entry-name">
         {entry.name}
         {entry.kind === 'food' && <span className="entry-detail">{formatAmount(entry.amount)} {entry.unit}</span>}
         {entry.kind === 'exercise' && <span className="entry-detail">Exercise, adds {formatWhole(entry.kcal / 2)} kcal</span>}
       </span>{' '}
-      <span className="entry-kcal">{formatWhole(entry.kcal)} kcal</span>
+      <span className="entry-kcal">{formatWhole(entry.kcal)} <span className="entry-unit">kcal</span></span>
     </button>
   );
+}
+
+/** Cutlery for food, a bolt for a quick add, a dumbbell for exercise. */
+const KIND_PATHS: Record<LogEntry['kind'], string> = {
+  food: 'M5 3.5v4.75a3 3 0 0 0 6 0V3.5M8 3.5v17M18 20.5v-17c-2.5 1.25-3.75 4-3.75 7.5v2.5H18',
+  quick: 'M13 3.5L5.5 13.5H11L10 20.5L18.5 10H12.5Z',
+  exercise: 'M8.5 12h7M8.5 5.5v13M15.5 5.5v13M5 8.5v7M19 8.5v7M2.5 12H5M19 12h2.5',
+};
+
+function KindIcon({ kind }: { kind: LogEntry['kind'] }) {
+  return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" className="icon"><path d={KIND_PATHS[kind]} /></svg>;
 }
 
 function SettingsIcon() {

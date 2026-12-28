@@ -56,6 +56,7 @@ export function CaloriesForm({ kind, initial, submitLabel, onSubmit }: Props) {
   return (
     <form className="stack" onSubmit={submit} noValidate>
       <Field
+        className="field-lead"
         label={exercise ? 'Calories burned' : 'Calories'} suffix="kcal" inputMode="decimal" value={text} error={error}
         hint={exercise
           ? `Half counts towards your day, because burn estimates tend to run high.${kcal > 0 ? ` This adds ${formatWhole(kcal / 2)} kcal.` : ''}`

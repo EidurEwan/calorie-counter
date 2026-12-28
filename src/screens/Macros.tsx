@@ -22,7 +22,10 @@ export function Macros({ totals, proteinGoal, onMore }: { totals: MacroTotals; p
           {incomplete === 1 ? '1 entry is' : `${incomplete} entries are`} missing some of these, so the real totals may be higher.
         </p>
       )}
-      <Button variant="quiet" className="macro-more" onClick={onMore}>Vitamins, minerals and more</Button>
+      <Button className="macro-more" onClick={onMore}>
+        Vitamins, minerals and more
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" className="icon"><path d="M9 5.5l6.5 6.5L9 18.5" /></svg>
+      </Button>
     </section>
   );
 }

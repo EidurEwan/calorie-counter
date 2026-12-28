@@ -204,7 +204,10 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
         return (
           <>
             {title('Looking it up')}
-            <p role="status">Finding {step.code}…</p>
+            <div className="scan-lookup">
+              <svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true" className="icon"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M8 8.5v7M12 8.5v7M16 8.5v7" /></svg>
+              <p role="status">Finding {step.code}…</p>
+            </div>
             <div className="scan-actions">
               <Button variant="soft" onClick={() => backToScan(step.code)}>Cancel</Button>
             </div>
@@ -271,8 +274,10 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
                 {items.length ? `Review and log ${items.length + 1} items` : 'Log it'}
               </Button>
               <Button variant="soft" disabled={blocked} onClick={() => confirmPortion(food, amount, 'scan')}>Scan another</Button>
-              <Button variant="quiet" disabled={busy} onClick={() => go({ ...step, kind: 'edit' })}>Edit details</Button>
-              <Button variant="quiet" disabled={busy} onClick={() => backToScan(food.barcode)}>Skip this item</Button>
+              <div className="scan-minor">
+                <Button variant="quiet" disabled={busy} onClick={() => go({ ...step, kind: 'edit' })}>Edit details</Button>
+                <Button variant="quiet" disabled={busy} onClick={() => backToScan(food.barcode)}>Skip this item</Button>
+              </div>
             </div>
             {food.source === 'openfoodfacts' && <p className="scan-muted">Product data from Open Food Facts</p>}
           </>

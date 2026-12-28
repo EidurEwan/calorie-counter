@@ -39,18 +39,31 @@ export function FoodSearch({ query, onQuery, onPick }: Props) {
         label="Food" type="search" enterKeyHint="search" autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false}
         placeholder="Such as banana or chicken breast" value={query} onChange={(e) => onQuery(e.target.value)}
       />
-      {index === 'loading' && <p className="hint" role="status">Loading the food list</p>}
+      {index === 'loading' && (
+        <>
+          <p className="hint" role="status">Loading the food list</p>
+          <div className="search-loading" aria-hidden="true"><span /><span /><span /><span /></div>
+        </>
+      )}
       {index === 'failed' && (
-        <div role="alert" className="notice">
+        <div role="alert" className="notice search-failed">
           <p>The food list couldn’t be loaded. Check your connection. Foods you have used before still show here.</p>
           <Button variant="quiet" onClick={load}>Try again</Button>
         </div>
       )}
-      {!typed && index !== 'loading' && <p className="hint">Best for everyday foods. For packaged products, scanning the barcode is more exact.</p>}
+      {!typed && index !== 'loading' && (
+        <div className="search-state">
+          <SearchIcon />
+          <p>Best for everyday foods. For packaged products, scanning the barcode is more exact.</p>
+        </div>
+      )}
       {mine.length > 0 && <Results title="Foods you’ve used" foods={mine} onPick={pick} />}
       {found.length > 0 && <Results title="Everyday foods" foods={found} onPick={pick} />}
       {typed && Array.isArray(index) && mine.length + found.length === 0 && (
-        <p role="status">No match. Try fewer words, or go back and choose New food.</p>
+        <div className="search-state">
+          <SearchIcon />
+          <p role="status"><strong>No match.</strong> Try fewer words, or go back and choose New food.</p>
+        </div>
       )}
       {found.length > 0 && <p className="hint">Everyday foods come from USDA FoodData Central.</p>}
     </div>
@@ -63,14 +76,35 @@ function Results({ title, foods, onPick }: { title: string; foods: Food[]; onPic
       <h3>{title}</h3>
       <ul>
         {foods.map((food) => (
-          <li key={food.id}>
-            <button type="button" className="recent-food" onClick={() => onPick(food)}>
-              <span>{food.name}{food.brand && <span className="entry-detail">{food.brand}</span>}</span>
-              <span className="hint">{formatWhole(food.per100.kcal)} kcal per 100 {food.unit}</span>
-            </button>
-          </li>
+          <li key={food.id}><FoodRow food={food} onPick={() => onPick(food)} /></li>
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Leading words that only name a category, so the food itself comes after the comma. */
+const CATEGORY = /^(fish|crustaceans|mollusks|spices|seeds|nuts|beverages|alcoholic beverages?|salad dressing|babyfood|candies|snacks|cereals|cereals ready-to-eat|fast foods|restaurant|game meat|oil|sweeteners|leavening agents),/i;
+
+/** USDA names run from general to specific, so the part that names the food stands out. */
+export function FoodRow({ food, onPick }: { food: Food; onPick(): void }) {
+  const first = food.source === 'usda' ? food.name.indexOf(',') : -1;
+  const comma = CATEGORY.test(food.name) ? food.name.indexOf(',', first + 1) : first;
+  const lead = comma > 0 ? food.name.slice(0, comma) : food.name;
+  return (
+    <button type="button" className="recent-food" onClick={onPick}>
+      <span className="food-title">
+        {lead}
+        {comma > 0 && <span className="food-rest">{food.name.slice(comma)}</span>}
+        {food.brand && <span className="food-brand">{food.brand}</span>}
+      </span>
+      <span className="food-kcal"><strong>{formatWhole(food.per100.kcal)}</strong> kcal <span className="food-per">per 100 {food.unit}</span></span>
+    </button>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" className="icon"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
   );
 }

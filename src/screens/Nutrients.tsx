@@ -27,7 +27,7 @@ export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; 
         <h1 ref={title} tabIndex={-1}>Nutrients</h1>
         <Button variant="quiet" onClick={onClose}>Close</Button>
       </header>
-      <p>
+      <p className="nutrients-intro">
         {heading}.{' '}
         {count === 0 ? 'Nothing logged yet.'
           : best === 0 ? 'None of these entries has vitamin or mineral details. Foods found through search do.'
@@ -35,30 +35,45 @@ export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; 
           : 'These figures cover everything you logged, except where noted.'}
       </p>
 
-      {best > 0 && GROUPS.map(({ group, title: name, hint }) => (
-        <section key={group}>
-          <h2>{name}</h2>
-          {hint && <p className="hint">{hint}</p>}
-          <ul>
-            {NUTRIENTS.filter((n) => n.group === group).map((n) => {
-              const total = totals[n.key];
-              const share = total ? Math.min(1, total.amount / n.reference) : 0;
-              return (
-                <li key={n.key} className="nutrient">
-                  <p>
-                    <span>{n.label}</span>{' '}
-                    <span className="macro-value">
-                      {total ? <><strong>{formatNutrient(total.amount)}</strong> of {formatAmount(n.reference)} {n.unit}</> : 'No data'}
-                    </span>
-                  </p>
-                  {total && <div className="nutrient-track" aria-hidden="true"><div className={`nutrient-fill ${group}`} style={{ width: `${share * 100}%` }} /></div>}
-                  {total && total.known < best && <p className="hint">Known for {total.known} of {count} entries</p>}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
+      {best > 0 && GROUPS.map(({ group, title: name, hint }) => {
+        const members = NUTRIENTS.filter((n) => n.group === group);
+        const missing = members.filter((n) => !totals[n.key]);
+        // Gathered under the list, so the same words are not repeated on every row.
+        const partial = new Map<number, string[]>();
+        for (const n of members) {
+          const known = totals[n.key]?.known;
+          if (known !== undefined && known < best) partial.set(known, [...(partial.get(known) ?? []), n.label]);
+        }
+        return (
+          <section key={group} className={group === 'limit' ? 'nutrients-limit' : undefined}>
+            <h2>{name}</h2>
+            {hint && <p className="hint">{hint}</p>}
+            {missing.length < members.length && (
+              <ul className="nutrient-list">
+                {members.map((n) => {
+                  const total = totals[n.key];
+                  if (!total) return null;
+                  const share = Math.min(1, total.amount / n.reference);
+                  return (
+                    <li key={n.key} className="nutrient">
+                      <p>
+                        <span className="nutrient-name">{n.label}{total.known < best && <span aria-hidden="true">*</span>}</span>{' '}
+                        <strong className="nutrient-amount">{formatNutrient(total.amount)}</strong>{' '}
+                        <span className="nutrient-of">of {formatAmount(n.reference)} {n.unit}</span>
+                      </p>
+                      <div className="nutrient-track" aria-hidden="true"><div className="nutrient-fill" style={{ width: `${share * 100}%` }} /></div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {[...partial].sort(([a], [b]) => b - a).map(([known, labels]) => (
+              <p key={known} className="nutrient-note"><span aria-hidden="true">* </span>Known for {known} of {count} entries: {labels.join(', ')}</p>
+            ))}
+            {missing.length > 0 && <p className="nutrient-note">No data: {missing.map((n) => n.label).join(', ')}</p>}
+          </section>
+        );
+      })}
 
       <p className="hint">
         Daily amounts are the averages for adults used on UK and EU food labels, plus the UK advice of 30 g of fibre.
