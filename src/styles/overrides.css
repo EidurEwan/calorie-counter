@@ -6,10 +6,12 @@
   /* On their own, so a browser that doesn't know one still applies the rest. */
   *::backdrop { animation: none !important; transition: none !important; }
   *::details-content { animation: none !important; transition: none !important; }
+  .goo, .goo-layer { display: none !important; }
   /* Never shown in this case, but it must not sit over the page either. */
   .sheet-leaving, .sheet-leaving > .sheet { display: none; animation: none !important; }
 }
 @media (forced-colors: active) {
+  .goo, .goo-layer { display: none; }
   .btn, .shortcut { border-color: ButtonText; }
   .shortcut[aria-pressed='true'] { border: 3px solid Highlight; }
   .choice-option:has(input:checked) { border-color: Highlight; }

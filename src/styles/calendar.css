@@ -31,6 +31,9 @@ body:has(.calendar) { --top-color: var(--lilac); }
 .month:is(.earlier, .later) { animation: month-turn 0.24s var(--ease-out); }
 .month-name:is(.earlier, .later) { --from: 0px; animation: month-turn 0.24s var(--ease-out); }
 @keyframes month-turn { from { transform: translateX(var(--from)); opacity: 0.25; } }
+.month { position: relative; }
+/* Drawings by liquid() in Calendar.tsx. They come first in their host, so numbers stay on top. */
+.liquid { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .day { position: relative; display: grid; place-items: center; min-height: 50px; padding: 0; border: 0; border-radius: 14px; background: none; color: var(--text); cursor: pointer; }
 .day:focus-visible { outline-color: var(--text); outline-offset: -2px; }
 .day:disabled { cursor: default; }
@@ -78,18 +81,6 @@ body:has(.calendar) { --top-color: var(--lilac); }
   transform: rotate(-45deg);
 }
 .day-mark.covered { opacity: 0; }
-/* Stickers go onto the sheet in one quick wave, faster when only the month changes. */
-.month { --land: 0.32s; --gap: 16ms; }
-.month:is(.earlier, .later) { --land: 0.24s; --gap: 9ms; }
-.day .logged, .day .near, .day .covered { animation: pop var(--land) calc(var(--wave) * var(--gap)) var(--ease-pop) backwards; }
-.day .near { animation-name: day-land; animation-timing-function: var(--ease-out); }
-.day .covered { animation-name: day-cover; animation-timing-function: linear; }
-@keyframes day-land {
-  from { transform: scale(0.3); opacity: 0; }
-  50% { transform: scale(1.16); opacity: 1; }
-  78% { transform: scale(0.95); }
-}
-@keyframes day-cover { from, 40% { opacity: 1; } 60% { opacity: 0; } }
 /* scale, not transform, so a press also shows while a sticker is still landing. */
 .day:enabled:active .day-mark { scale: 0.86; transition-duration: 0.05s; }
 /* Today: bolder, with a bar under the sticker. */
@@ -107,10 +98,8 @@ body:has(.calendar) { --top-color: var(--lilac); }
 .month-summary { display: grid; gap: 1rem; }
 .month-lead { font-size: 1.25rem; font-weight: 500; line-height: 1.3; }
 .month-lead strong { margin-right: 0.25rem; font-size: 4.5rem; font-weight: 600; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-.month-track { height: 20px; border-radius: 10px; background: var(--well); overflow: hidden; }
-.month-fill { height: 100%; min-width: 20px; border-radius: 10px; background: var(--lime); animation: month-fill var(--time-value) var(--ease-out); transition: width var(--time-value) var(--ease-out); }
-/* The first time it slides out of the start of its track, which looks the same as growing. */
-@keyframes month-fill { from { transform: translateX(-100%); } }
+.month-track { position: relative; height: 20px; border-radius: 10px; background: var(--well); overflow: hidden; }
+.month-fill { height: 100%; min-width: 20px; border-radius: 10px; background: var(--lime); }
 .month-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
 .month-figure { display: grid; align-content: start; padding: 1rem; border-radius: 24px; }
 .month-figure .sticker { display: grid; margin-bottom: 0.75rem; }

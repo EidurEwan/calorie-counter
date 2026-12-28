@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../ui';
 import { Sticker } from '../ui/Emoji';
 import { scan, type CameraProblem, type CameraState } from './camera';
@@ -25,14 +25,16 @@ const PROBLEMS: Record<CameraProblem, { title: string; text: string; retry: bool
 
 const SLOW_MS = 8000;
 
-export function Scanner({ ignore, onCode }: { ignore?: string; onCode(code: string): void }) {
+/** `onScanning` is only for ending decoration, so nothing else is drawn while the camera scans. */
+export function Scanner({ ignore, onCode, onScanning }: { ignore?: string; onCode(code: string): void; onScanning?(): void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const onCodeRef = useRef(onCode);
+  const onScanningRef = useRef(onScanning);
   const [state, setState] = useState<CameraState>('starting');
   const [attempt, setAttempt] = useState(0);
   const [slow, setSlow] = useState(false);
 
-  useEffect(() => { onCodeRef.current = onCode; });
+  useEffect(() => { onCodeRef.current = onCode; onScanningRef.current = onScanning; });
 
   useEffect(() => {
     const video = videoRef.current;
@@ -53,6 +55,9 @@ export function Scanner({ ignore, onCode }: { ignore?: string; onCode(code: stri
       session?.abort();
     };
   }, [attempt, ignore]);
+
+  // Before the frame is painted, so the decoration is never seen together with it.
+  useLayoutEffect(() => { if (state === 'scanning') onScanningRef.current?.(); }, [state]);
 
   useEffect(() => {
     setSlow(false);

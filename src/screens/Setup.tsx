@@ -3,7 +3,9 @@ import type { Activity, Goal, Profile, Sex } from '../types';
 import { LOW_TARGET, PROTEIN_PER_KG, suggestProtein, suggestTarget } from '../lib/calc';
 import { saveSetup } from '../lib/db';
 import { Sticker } from '../ui/Emoji';
-import { Button, Choice, Count, Field, focusFirstError, formatAmount, formatWhole, parseNumber, toInput, useSave } from '../ui';
+import { flow, gooPath, mix, part, smooth } from '../ui/goo';
+import { reducedMotion } from '../ui/motion';
+import { Button, Choice, Count, Field, focusFirstError, formatAmount, formatWhole, paint, parseNumber, pressedBall, toInput, useSave } from '../ui';
 
 const activities: { value: Activity; label: string; detail: string; emoji: string }[] = [
   { value: 'sedentary', emoji: '🪑', label: 'Mostly sitting', detail: 'Desk work, driving, little walking' },
@@ -43,6 +45,30 @@ interface SetupProps {
 /** Where a suggestion starts counting: close by, and with as many digits, so the text around it stays put. */
 const countFrom = (n: number) => Math.max(10 ** (String(Math.round(n)).length - 1), Math.round(n * 0.8));
 
+/** A drop from the button that led here flows into the top block, and the block's sticker surfaces from it. */
+function pour(top: HTMLElement | null): (() => void) | undefined {
+  const from = pressedBall();
+  const sticker = top?.querySelector<HTMLElement>('.sticker');
+  if (!top || !from || !sticker || reducedMotion() || document.visibilityState === 'hidden') return;
+  const box = top.getBoundingClientRect();
+  const r = sticker.offsetWidth / 2;
+  const disc = { x: sticker.offsetLeft + r, y: sticker.offsetTop + r, r };
+  // In under the sticker, which also keeps it clear of the figures further down.
+  const x = box.left + disc.x;
+  const start = { x: disc.x, y: box.height - 34, r: 18 };
+  const reach = Math.hypot(disc.x - start.x, disc.y - start.y);
+  const stopDrop = flow({ from, to: { x, y: box.bottom - 30, r: 30 }, color: 'var(--lime)', ms: 400, className: 'goo-under' });
+  top.classList.add('poured', 'pouring');
+  const stopSticker = paint(top, ['#fff'], 500, (t) => {
+    if (t < 0.4) return [''];
+    const go = smooth(part(t, 0.48, 0.86));
+    const rest = { ...start, r: start.r * smooth(part(t, 0.4, 0.52)) * (1 - smooth(part(t, 0.62, 0.88))) };
+    const rising = { x: mix(start.x, disc.x, go), y: mix(start.y, disc.y, go), r: mix(rest.r, disc.r, smooth(part(t, 0.5, 0.92))) };
+    return [gooPath([rest, rising], undefined, reach)];
+  }, () => top.classList.remove('pouring'));
+  return () => { stopDrop(); stopSticker(); };
+}
+
 export function Setup({ onDone, initial, onCancel, submitLabel = 'Start' }: SetupProps) {
   const [sex, setSex] = useState<Sex | undefined>(initial?.sex);
   const [activity, setActivity] = useState<Activity | undefined>(initial?.activity);
@@ -53,7 +79,13 @@ export function Setup({ onDone, initial, onCancel, submitLabel = 'Start' }: Setu
   const [errors, setErrors] = useState<Partial<Record<NumberKey | 'sex' | 'activity' | 'goal', string>>>({});
   const [profile, setProfile] = useState<Profile>();
 
-  useEffect(() => { if (!profile) window.scrollTo(0, 0); }, [profile]);
+  const top = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (profile) return;
+    window.scrollTo(0, 0);
+    return pour(top.current);
+  }, [profile]);
 
   const clear = (key: keyof typeof errors) => setErrors((old) => ({ ...old, [key]: undefined }));
   const bind = (key: NumberKey) => ({
@@ -95,7 +127,7 @@ export function Setup({ onDone, initial, onCancel, submitLabel = 'Start' }: Setu
 
   return (
     <main className="page setup">
-      <header className="setup-intro form-opening tone-lime">
+      <header ref={top} className="setup-intro form-opening tone-lime">
         <h1>{initial ? 'Your details' : 'Set your daily targets'}</h1>
         <Sticker emoji="🎯" size="xl" />
         <p>
@@ -151,6 +183,7 @@ export function TargetStep({ profile, submitLabel, current, onBack, onDone }: Ta
   const [proteinText, setProteinText] = useState(String(current?.protein ?? suggestedProtein));
   const [error, setError] = useState<string>();
   const [proteinError, setProteinError] = useState<string>();
+  const top = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const save = useSave();
   const kcal = parseNumber(text);
@@ -158,6 +191,7 @@ export function TargetStep({ profile, submitLabel, current, onBack, onDone }: Ta
   useEffect(() => {
     window.scrollTo(0, 0);
     heading.current?.focus();
+    return pour(top.current);
   }, []);
 
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -180,7 +214,7 @@ export function TargetStep({ profile, submitLabel, current, onBack, onDone }: Ta
 
   return (
     <main className="page setup">
-      <header className="setup-intro form-opening tone-lime">
+      <header ref={top} className="setup-intro form-opening tone-lime">
         <h1 ref={heading} tabIndex={-1}>Your daily targets</h1>
         <Sticker emoji={goalEmoji(profile.goal)} size="xl" />
         <p>

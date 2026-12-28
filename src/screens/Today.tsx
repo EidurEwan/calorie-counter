@@ -6,20 +6,19 @@ import { entryEmoji, PLATE } from '../lib/emoji';
 import { ScanFlow } from '../scan/ScanFlow';
 import { Button, Count, formatAmount, formatWhole } from '../ui';
 import { Sticker } from '../ui/Emoji';
-import { reducedMotion, step } from '../ui/motion';
+import { flow, gooPath, lastTap, mix, part, run, smooth, type Point } from '../ui/goo';
+import { easeOut, reducedMotion, step } from '../ui/motion';
 import { AddSheet } from './AddSheet';
 import { Calendar } from './Calendar';
 import { Dial, entryElements, peelAway } from './Dial';
 import { EditSheet } from './EditSheet';
 import { Macros } from './Macros';
-import { NavBar } from './NavBar';
+import { NavBar, roundedBox } from './NavBar';
 import { Nutrients } from './Nutrients';
 import { Settings } from './Settings';
 
 const AVERAGE_DAYS = 7;
 const TOAST_MS = 10_000;
-/** Matches --time-leave in styles/motion.css. */
-const LEAVE_MS = 180;
 /** A closing sheet covers the screen for this long. Changes show from here on, so the ring isn't half done behind it. */
 const UNCOVER_MS = 140;
 
@@ -58,6 +57,52 @@ function useToday(onReturn: () => void): string {
   return date;
 }
 
+/** The coloured block at the top of each screen that is reached with a tap. */
+const TOP_BLOCKS = {
+  today: { block: '.today-top', color: 'var(--lime)' },
+  calendar: { block: '.calendar-sheet', color: 'var(--lilac)' },
+  nutrients: { block: '.nutrients-top', color: 'var(--lilac)' },
+  settings: { block: '.settings-opening', color: 'var(--sky)' },
+};
+
+/** A drop in the new screen's colour runs from the tapped place into the lower edge of its top block. */
+function arrive(screen: keyof typeof TOP_BLOCKS, tap: Point): (() => void) | undefined {
+  const { block, color } = TOP_BLOCKS[screen];
+  const b = document.querySelector(block)?.getBoundingClientRect();
+  if (reducedMotion() || !b || b.bottom < 80 || b.bottom > window.innerHeight) return;
+  // Only below the block's edge, or the drop would pass over the words and figures inside it.
+  const host = document.createElement('div');
+  host.className = 'screen-goo';
+  host.style.clipPath = `inset(${b.bottom - 1}px 0 0)`;
+  document.body.append(host);
+  const x = Math.min(b.right - 76, Math.max(b.left + 76, tap.x));
+  const gone = () => host.remove();
+  if (tap.y < b.bottom + 50) {
+    const stop = drip(host, x, b.bottom, color, gone);
+    return () => { stop(); gone(); };
+  }
+  // From the nav bar it comes out from behind the bar's top edge.
+  const bar = document.querySelector('.nav-bar')?.getBoundingClientRect();
+  const from = bar && tap.y > bar.top - 26 ? { x: tap.x, y: bar.top + 20, r: 26 } : { ...tap, r: 26 };
+  const stop = flow({ from, to: { x, y: b.bottom - 20, r: 30 }, color, host, done: gone });
+  return () => { stop(); gone(); };
+}
+
+/** The tapped place is already inside the block: a drop sags from its edge, lets go and is swallowed again. */
+function drip(host: HTMLElement, x: number, edge: number, color: string, done: () => void): () => void {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'goo-layer');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.style.fill = color;
+  svg.append(path);
+  host.append(svg);
+  return run(440, (t) => {
+    const out = easeOut(part(t, 0, 0.55)) * (1 - smooth(part(t, 0.55, 1)));
+    path.setAttribute('d', gooPath([{ x, y: edge - 34, r: 34 }, { x, y: edge - 18 + 66 * out, r: 15 }], undefined, 30));
+  }, done);
+}
+
 interface TodayProps { profile: Profile; targets: Target[]; onChanged(): Promise<void> }
 
 /** The day view: today, or an earlier day opened from the calendar. */
@@ -79,6 +124,21 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
   const elsewhere = open !== undefined && open.name !== 'add' && open.name !== 'edit';
   const first = opening.current === date && !elsewhere;
   useEffect(() => { if (!first) opening.current = undefined; }, [first]);
+  // A tap that leads to another screen or day, until that has been drawn.
+  const trip = useRef<{ tap: Point | undefined; when: number }>(undefined);
+  const travel = () => { trip.current = { tap: lastTap(), when: performance.now() }; };
+  const screen = open?.name === 'scan' ? undefined
+    : open?.name === 'calendar' || open?.name === 'settings' || open?.name === 'nutrients' ? open.name : 'today';
+  // Today's top block has its full height once the day is read.
+  const drawn = screen !== 'today' || day?.date === date || failed;
+  // After the new screen's own effects, which scroll it to its top.
+  useEffect(() => {
+    const { tap, when = 0 } = trip.current ?? {};
+    if (!screen || !drawn) return;
+    trip.current = undefined;
+    if (tap && performance.now() - when < 1000) return arrive(screen, tap);
+  }, [screen, date, drawn]);
+
   const showAverage = profile.goal === 'maintain' && !past;
 
   useEffect(() => {
@@ -150,8 +210,8 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
       // An earlier day is reached through the calendar, so that tab stays lit.
       current={inCalendar || past ? 'calendar' : 'today'}
       adding={open?.name === 'add'}
-      onToday={() => show(today)}
-      onCalendar={() => { setToast(undefined); setOpen({ name: 'calendar' }); }}
+      onToday={() => { travel(); show(today); }}
+      onCalendar={() => { travel(); setToast(undefined); setOpen({ name: 'calendar' }); }}
       onAdd={() => {
         if (inCalendar) show(today); // The month has no single day selected, so add to today.
         setOpen({ name: 'add' });
@@ -162,13 +222,13 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
   if (inCalendar) {
     return (
       <>
-        <Calendar profile={profile} targets={targets} today={today} start={date} onOpen={show} />
+        <Calendar profile={profile} targets={targets} today={today} start={date} onOpen={(day) => { travel(); show(day); }} />
         {nav}
       </>
     );
   }
   if (open?.name === 'settings') {
-    return <Settings profile={profile} targets={targets} onChanged={onChanged} onClose={finish} />;
+    return <Settings profile={profile} targets={targets} onChanged={onChanged} onClose={() => { travel(); finish(); }} />;
   }
   if (open?.name === 'scan') {
     return (
@@ -189,7 +249,7 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
   const heading = new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   if (open?.name === 'nutrients') {
-    return <Nutrients entries={shown?.entries ?? []} heading={heading} onClose={() => { close(); window.scrollTo(0, 0); }} />;
+    return <Nutrients entries={shown?.entries ?? []} heading={heading} onClose={() => { travel(); close(); window.scrollTo(0, 0); }} />;
   }
 
   return (
@@ -198,7 +258,7 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
         <div className="today-top">
           <header className="page-head">
             <h1>{heading}</h1>
-            <Button className="icon-btn" aria-label="Settings" onClick={() => setOpen({ name: 'settings' })}><SettingsIcon /></Button>
+            <Button className="icon-btn" aria-label="Settings" onClick={() => { travel(); setOpen({ name: 'settings' }); }}><SettingsIcon /></Button>
           </header>
           {failed && (
             <div role="alert" className="notice">
@@ -224,7 +284,7 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
           )}
         </div>
 
-        {shown && <Macros first={first} totals={macroTotals(shown.entries)} proteinGoal={proteinFor(targets, date, profile)} onMore={() => setOpen({ name: 'nutrients' })} />}
+        {shown && <Macros first={first} totals={macroTotals(shown.entries)} proteinGoal={proteinFor(targets, date, profile)} onMore={() => { travel(); setOpen({ name: 'nutrients' }); }} />}
 
         {shown && showAverage && (
           <p className="average rise" style={step(first ? 6 : 2)}>
@@ -247,7 +307,7 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
 
       {nav}
 
-      <ToastRegion toast={toast} />
+      <ToastRegion toast={toast} coveredUntil={uncovered} />
 
       {open?.name === 'add' && (
         <AddSheet
@@ -268,24 +328,76 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
   );
 }
 
-/** Shows each message once. After it is cleared it stays just long enough to leave. */
-function ToastRegion({ toast }: { toast: Toast | undefined }) {
+/**
+ * The toast as liquid: `t` 0 is inside the nav bar, 1 is the finished box. The drop leaves the bar's
+ * top edge at `x`, holds on by a neck, snaps off and spreads out. The bar is drawn over its root.
+ */
+function budding(box: DOMRect, barTop: number, x: number, t: number): { path: string; left: number; right: number } {
+  const up = smooth(part(t, 0, 0.5)), wide = smooth(part(t, 0.3, 1));
+  const r = mix(15, 21, up);
+  const y = mix(barTop + 18, box.top + box.height / 2, up);
+  const bottom = mix(y + r, box.bottom, wide);
+  const root = { x, y: barTop + 20 - 10 * Math.sin(Math.PI * part(t, 0, 0.75)), r: 20 };
+  const left = mix(x - r, box.left, wide), right = mix(x + r, box.right, wide);
+  const path = roundedBox(left, mix(y - r, box.top, wide), right, bottom, mix(r, 24, wide))
+    + gooPath([root, { x, y: bottom - r, r }], undefined, 27);
+  return { path, left, right };
+}
+
+/** Shows each message once. After it is cleared it stays just long enough to sink back into the nav bar. */
+function ToastRegion({ toast, coveredUntil }: { toast: Toast | undefined; /** When a closing sheet is out of the way. */ coveredUntil: { current: number } }) {
   const [last, setLast] = useState<{ toast: Toast; id: number }>();
   if (toast && toast !== last?.toast) setLast({ toast, id: (last?.id ?? 0) + 1 });
-  useEffect(() => {
-    if (toast || !last) return;
-    const timer = setTimeout(() => setLast(undefined), LEAVE_MS);
-    return () => clearTimeout(timer);
-  }, [toast, last]);
+  const box = useRef<HTMLDivElement>(null);
+  const goo = useRef<SVGPathElement>(null);
+  const standing = useRef(false);
+  const id = last?.id;
+  const leaving = !toast;
+
+  useLayoutEffect(() => {
+    const el = box.current, path = goo.current;
+    if (!el || !path) return;
+    const rest = () => { delete el.dataset.goo; path.setAttribute('d', ''); el.querySelector('p')?.style.removeProperty('clip-path'); };
+    // One message straight after another: the box is already there, so only the words change.
+    if (!leaving && standing.current) { el.dataset.goo = 'swap'; return; }
+    standing.current = !leaving;
+    const bar = document.querySelector('.nav-bar')?.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    // The words only show where the liquid already is. The button fades in instead: a clip would keep it from being tapped.
+    const words = el.querySelector('p');
+    const w = words?.getBoundingClientRect();
+    const draw = (t: number) => {
+      if (!bar) return;
+      const { path: d, left, right } = budding(b, bar.top, b.left + 62, t);
+      path.setAttribute('d', d);
+      if (words && w) words.style.clipPath = `inset(0 ${Math.max(0, w.right - right + 6)}px 0 ${Math.max(0, left + 6 - w.left)}px)`;
+    };
+    if (leaving) {
+      if (bar) el.dataset.goo = 'out';
+      const stop = run(280, (t) => draw(1 - t), () => { rest(); setLast(undefined); });
+      return () => { stop(); rest(); };
+    }
+    if (!bar || reducedMotion()) return;
+    const wait = Math.max(0, coveredUntil.current - performance.now());
+    el.dataset.goo = 'in';
+    el.style.setProperty('--wait', `${wait}ms`);
+    const ms = wait + 380;
+    const stop = run(ms, (t) => draw(part(t, wait / ms, 1)), rest);
+    return () => { stop(); rest(); };
+  }, [id, leaving, coveredUntil]);
+
   return (
-    <div className="toast" role="status">
-      {last && (
-        <div key={last.id} className={toast ? 'toast-box' : 'toast-box toast-leaving'}>
-          <p>{last.toast.message}</p>
-          {last.toast.action && <Button variant="quiet" onClick={last.toast.action.run}>{last.toast.action.label}</Button>}
-        </div>
-      )}
-    </div>
+    <>
+      <svg className="goo-layer toast-goo" aria-hidden="true"><path ref={goo} /></svg>
+      <div className="toast" role="status">
+        {last && (
+          <div key={last.id} ref={box} className="toast-box">
+            <p>{last.toast.message}</p>
+            {last.toast.action && <Button variant="quiet" onClick={last.toast.action.run}>{last.toast.action.label}</Button>}
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 

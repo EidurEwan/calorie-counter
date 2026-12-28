@@ -14,6 +14,9 @@ body:has(.settings) { --top-color: var(--sky); }
   gap: 1.125rem 1rem;
   padding-top: calc(1.25rem + env(safe-area-inset-top));
 }
+/* Above a drop on its way in, which has the same colour and so seems to become part of it. */
+.setup-intro { position: relative; z-index: 2; }
+.goo-layer.goo-under { z-index: 1; }
 .setup-intro h1 { font-size: 2.25rem; line-height: 1.1; letter-spacing: -0.03em; }
 .setup-intro p { grid-column: 1 / -1; }
 
@@ -43,8 +46,14 @@ body:has(.settings) { --top-color: var(--sky); }
 .setup-intro .sticker, .settings-opening .sticker, .settings-figure .sticker, .figure-block > label .sticker {
   animation: pop 0.36s calc(0.08s + var(--i, 0) * var(--stagger)) var(--ease-pop) backwards;
 }
-/* Something was just saved or backed up. */
-.settings [role='status'] > p, .settings-status.fresh { animation: confirm 0.3s var(--ease-pop) backwards; }
+/* A drop came in: the sticker surfaces from the block, then shows its emoji. See pour() in Setup.tsx. */
+.setup-intro.poured .sticker { animation: none; }
+.setup-intro.poured .sticker .emoji { animation: pop 0.18s 0.4s var(--ease-pop) backwards; }
+.setup-intro.pouring .sticker { background: none; }
+/* Something was just saved or backed up. The message of a finished one wells up as a drop: see Status in Settings.tsx. */
+.settings-status { position: relative; isolation: isolate; }
+.settings .settings-status.welling { background: none; }
+.settings [role='status'] > p:not(.settings-status) { animation: confirm 0.3s var(--ease-pop) backwards; }
 .settings [role='status'] .icon, .settings-status.fresh .icon { animation: pop 0.36s 0.12s var(--ease-pop) backwards; }
 @keyframes confirm { from { transform: scale(0.94); opacity: 0; } }
 

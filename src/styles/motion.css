@@ -20,3 +20,5 @@
 @keyframes wiggle { 25% { transform: rotate(-9deg); } 60% { transform: rotate(6deg); } }
 .fade { animation: fade 0.2s ease-out backwards; }
 @keyframes fade { from { opacity: 0; } }
+/* Metaballs drawn by ui/goo.ts. Clipped to the screen, so a drop can never make the page wider. */
+.goo-layer { position: fixed; inset: 0; z-index: 90; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }

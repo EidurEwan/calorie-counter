@@ -1,10 +1,12 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { Food } from '../types';
 import { getFood, recentFoods } from '../lib/db';
 import { filterSaved, loadFoods, searchFoods, type RefFood } from '../lib/foodSearch';
 import { foodEmoji } from '../lib/emoji';
 import { Button, Field, formatWhole } from '../ui';
 import { Sticker } from '../ui/Emoji';
+import { gooPath } from '../ui/goo';
+import { reducedMotion } from '../ui/motion';
 
 interface Props { query: string; onQuery(q: string): void; onPick(food: Food): void }
 
@@ -116,5 +118,20 @@ export function FoodRow({ food, onPick }: { food: Food; onPick(): void }) {
 
 /** Stands where a list of foods is about to appear. */
 export function ListLoading() {
-  return <div className="food-loading" aria-hidden="true"><span /><span /><span /></div>;
+  const path = useRef<SVGPathElement>(null);
+  useEffect(() => {
+    if (reducedMotion()) return;
+    let frame = requestAnimationFrame(function draw(now) {
+      const apart = 8 - 5 * Math.cos(now / 380);
+      path.current?.setAttribute('d', gooPath([{ x: 22 - apart, y: 22, r: 8 }, { x: 22 + apart, y: 22, r: 6.5 }], undefined, 9));
+      frame = requestAnimationFrame(draw);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return (
+    <div className="food-loading" aria-hidden="true">
+      <span /><span /><span />
+      <svg className="food-balls" width="44" height="44"><path ref={path} /></svg>
+    </div>
+  );
 }

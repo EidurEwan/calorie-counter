@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import type { Food, NewFood } from '../types';
 import { barcodeProblem, isShopCode, normalizeBarcode } from '../lib/barcode';
 import { nutritionWarning, scaleNutrition } from '../lib/calc';
@@ -7,6 +7,7 @@ import { foodEmoji } from '../lib/emoji';
 import { lookupBarcode } from '../lib/lookup';
 import { Button, Field, FoodForm, formatWhole, parseNumber, PortionPicker, Sheet, toInput } from '../ui';
 import { Sticker } from '../ui/Emoji';
+import { ballOf, flow, gooPath, mix, part, run, smooth, type Ball } from '../ui/goo';
 import { reducedMotion, step as order, useCount } from '../ui/motion';
 import { ScanIcon, Scanner } from './Scanner';
 import './scan.css';
@@ -17,7 +18,7 @@ type Step =
   | { kind: 'looking'; code: string }
   | { kind: 'offline'; code: string }
   | { kind: 'form'; code: string; reason: 'missing' | 'incomplete' | 'offline'; initial: Partial<NewFood> }
-  /** `caught` when a code has just led here, which the frame marks confirm. */
+  /** `caught` when a code has just led here, so the drop from the look-up becomes the food's sticker. */
   | { kind: 'portion'; food: Food; amount: number; caught?: boolean }
   | { kind: 'edit'; food: Food; amount: number }
   | { kind: 'review' };
@@ -68,9 +69,23 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   /** The group total last shown, so the next one counts on from it. */
   const shownTotal = useRef(0);
+  const root = useRef<HTMLDivElement>(null);
+  /** The corners of the frame that caught a code, on the screen. */
+  const corners = useRef<Ball[] | undefined>(undefined);
+  /** The look-up's liquid as last drawn, around its middle, so the sticker can grow out of it. */
+  const liquid = useRef<Ball[]>([]);
+  /** Where a food just added to the group was, until its drop sets off. */
+  const added = useRef<Ball | undefined>(undefined);
+  const stopDrop = useRef<(() => void) | undefined>(undefined);
 
   useEffect(() => () => lookup.current?.abort(), []);
   useEffect(() => { heading.current?.focus(); }, [step.kind]);
+  useLayoutEffect(() => {
+    const from = added.current;
+    added.current = undefined;
+    if (from && root.current) stopDrop.current = pourInto(root.current, from);
+    return () => { stopDrop.current?.(); stopDrop.current = undefined; };
+  }, [step.kind]);
 
   function go(next: Step) {
     lookup.current?.abort();
@@ -84,6 +99,9 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
   }
 
   async function find(code: string) {
+    const guide = root.current?.querySelector('.scan-guide')?.getBoundingClientRect();
+    corners.current = guide && [[guide.left, guide.top], [guide.right, guide.top], [guide.right, guide.bottom], [guide.left, guide.bottom]]
+      .map(([x, y]) => ({ x: x!, y: y!, r: 13 }));
     go({ kind: 'looking', code });
     const ctrl = new AbortController();
     lookup.current = ctrl;
@@ -149,6 +167,8 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
       }
       const item: Item = { key: nextKey.current++, food: saved, text: toInput(amount) };
       setItems((list) => [...list, item]);
+      const sticker = root.current?.querySelector('.nutrition-lead .sticker');
+      added.current = sticker ? ballOf(sticker, 22) : undefined;
       if (next === 'scan') backToScan(saved.barcode);
       else go({ kind: 'review' });
     });
@@ -209,10 +229,10 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
       case 'scan':
         return screen(
           items.length ? 'Scan the next item' : 'Scan a barcode',
-          !asking && <Scanner ignore={ignore} onCode={find} />,
-          <div className="scan-actions">
+          !asking && <Scanner ignore={ignore} onCode={find} onScanning={() => stopDrop.current?.()} />,
+          <div className={items.length > 0 ? 'scan-actions scan-running' : 'scan-actions'}>
             {items.length > 0 && (
-              <Button variant="primary" aria-label={`Review ${count}, ${kcalText(groupKcal)}`} onClick={() => go({ kind: 'review' })}>
+              <Button variant="primary" className="scan-swallow" aria-label={`Review ${count}, ${kcalText(groupKcal)}`} onClick={() => go({ kind: 'review' })}>
                 Review {count}, <RunningTotal kcal={groupKcal} shown={shownTotal} /> kcal
               </Button>
             )}
@@ -225,9 +245,7 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
         return screen(
           'Looking it up',
           <div className="scan-moment">
-            <span className="scan-disc">
-              <ScanIcon size={56} />
-            </span>
+            <Looking key={step.code} from={corners.current} liquid={liquid} />
             <p role="status">Finding {step.code}…</p>
           </div>,
           <div className="scan-actions">
@@ -296,6 +314,7 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
           <>
             <div className={step.caught ? 'scan-caught' : undefined}>
               <PortionPicker food={food} amount={amount} onChange={(n) => setStep({ ...step, amount: n })} />
+              {step.caught && <Swell liquid={liquid} />}
             </div>
             {warning && <p className="scan-note">{warning}</p>}
             {errorLine}
@@ -317,7 +336,7 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
       case 'review':
         return screen(
           `Review ${count}`,
-          <p className="scan-total"><span>Total</span><span><strong><RunningTotal kcal={groupKcal} shown={shownTotal} /></strong> kcal</span></p>,
+          <p className="scan-total"><span>Total</span><span className="scan-swallow"><strong><RunningTotal kcal={groupKcal} shown={shownTotal} /></strong> kcal</span></p>,
           <>
             <ul className="scan-list">
               {items.map((item, index) => {
@@ -346,7 +365,11 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
                       />
                       <Button
                         variant="quiet" disabled={busy} aria-label={`Remove ${item.food.name}`}
-                        onClick={(e) => { peel(e.currentTarget.closest('li')); remove(item.key); }}
+                        onClick={(e) => {
+                          stopDrop.current?.();
+                          stopDrop.current = peel(e.currentTarget.closest('li'));
+                          remove(item.key);
+                        }}
                       >
                         Remove
                       </Button>
@@ -366,7 +389,7 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
   }
 
   return (
-    <div className={step.kind === 'portion' ? 'scan-screen scan-screen-plain' : 'scan-screen'} role="dialog" aria-modal="true" aria-label="Scan food">
+    <div ref={root} className={step.kind === 'portion' ? 'scan-screen scan-screen-plain' : 'scan-screen'} role="dialog" aria-modal="true" aria-label="Scan food">
       {body()}
       {asking && (
         <Sheet title="Close without logging?" onClose={() => setAsking(false)}>
@@ -387,11 +410,121 @@ function RunningTotal({ kcal, shown }: { kcal: number; shown: RefObject<number> 
   return <>{formatWhole(counted)}</>;
 }
 
+const DROP_MS = 400;
+
+/** A food joins the group: a drop runs into the Review button, or from its row into the block with the total. */
+function pourInto(root: HTMLElement, from: Ball): (() => void) | undefined {
+  const target = root.querySelector<HTMLElement>('.scan-swallow');
+  if (!target || reducedMotion()) return;
+  const block = root.querySelector('.scan-block'), row = root.querySelector('.scan-item:last-of-type > .sticker');
+  const button = target.matches('.btn');
+  // Each drop ends in the edge of something of its own colour, clear of the words and figures inside.
+  const edge = (button ? target : block ?? target).getBoundingClientRect();
+  const start = button || !row ? from : ballOf(row, 20);
+  start.y = Math.min(start.y, window.innerHeight);
+  const x = Math.min(Math.max(start.x, edge.left + 44), edge.right - 44);
+  const stop = flow({
+    from: start, to: button ? { x, y: edge.top + 2, r: 19 } : { x, y: edge.bottom - 8, r: 24 },
+    color: button ? 'var(--accent)' : 'var(--lime)', ms: DROP_MS,
+  });
+  const bulge = target.animate?.([{}, { scale: button ? '1.03 1.09' : '1.07', offset: 0.4 }, {}], { duration: 260, delay: DROP_MS * 0.7, easing: 'ease-out' });
+  return () => { stop(); bulge?.cancel(); };
+}
+
+/**
+ * While a code is looked up. The corners of the frame that caught it rush together into one drop, which then
+ * keeps parting and merging, calmly, for as long as it takes. Without a frame it starts as the drop.
+ */
+function Looking({ from, liquid }: { from: Ball[] | undefined; liquid: RefObject<Ball[]> }) {
+  const [still] = useState(reducedMotion);
+  const svg = useRef<SVGSVGElement>(null);
+  useLayoutEffect(() => {
+    if (!svg.current) return;
+    const path = svg.current.firstElementChild;
+    const middle = ballOf(svg.current);
+    const caught = from?.map((b) => ({ x: b.x - middle.x, y: b.y - middle.y, r: b.r }));
+    // They meet in the middle of the frame, which moves up to where the drop stays.
+    const meet = caught && { x: (caught[0]!.x + caught[2]!.x) / 2, y: (caught[0]!.y + caught[2]!.y) / 2 };
+    const gather = caught ? 360 : 0;
+    let began: number | undefined;
+    const draw = (now: number) => {
+      const ms = now - (began ??= now);
+      if (caught && meet && ms < gather) {
+        const t = ms / gather, go = t ** 1.7, up = 1 - smooth(part(t, 0.2, 1));
+        const balls = [
+          { x: meet.x * up, y: meet.y * up, r: 34 * smooth(part(t, 0.2, 1)) },
+          ...caught.map((b) => ({ x: (b.x - meet.x) * (1 - go) + meet.x * up, y: (b.y - meet.y) * (1 - go) + meet.y * up, r: mix(b.r, 19, t) })),
+        ];
+        liquid.current = balls;
+        path?.setAttribute('d', gooPath(balls, [[0, 1], [0, 2], [0, 3], [0, 4]], 62));
+        return;
+      }
+      const since = ms - gather, turn = since / 620, open = smooth(part(since, 0, 260));
+      const away = (phase: number) => open * (29 - 17 * Math.cos(since / 430 + phase));
+      const orbit = (angle: number, phase: number, r: number) => ({ x: away(phase) * Math.cos(angle), y: away(phase) * Math.sin(angle), r });
+      const balls = [orbit(turn, 0, 13), { x: 0, y: 0, r: mix(34, 19, open) }, orbit(turn + Math.PI, 0.9, 11)];
+      liquid.current = balls;
+      path?.setAttribute('d', gooPath(balls, undefined, 15));
+    };
+    let frame = requestAnimationFrame(function tick(now) { draw(now); frame = requestAnimationFrame(tick); });
+    draw(performance.now());
+    began = undefined;
+    return () => cancelAnimationFrame(frame);
+  }, [from, liquid]);
+  if (still) return <span className="scan-disc"><ScanIcon size={56} /></span>;
+  return <svg ref={svg} className="scan-drops" viewBox="-52 -52 104 104" width="104" height="104" aria-hidden="true"><path /></svg>;
+}
+
+/** The product is found: what the look-up left runs together and swells into the food's sticker. */
+function Swell({ liquid }: { liquid: RefObject<Ball[]> }) {
+  const svg = useRef<SVGSVGElement>(null);
+  useLayoutEffect(() => {
+    const el = svg.current, box = el?.parentElement;
+    const sticker = box?.querySelector('.nutrition-lead .sticker');
+    if (!el || !box || !sticker || reducedMotion()) return;
+    const at = ballOf(sticker), o = box.getBoundingClientRect();
+    el.style.left = `${at.x - o.left - at.r}px`;
+    el.style.top = `${at.y - o.top - at.r}px`;
+    // Drops that were still far apart start on the food's own block, which is as far as they can be seen.
+    const far = Math.max(1, ...liquid.current.map((b) => Math.max(Math.abs(b.x), Math.abs(b.y)) / 54));
+    const balls = liquid.current.map((b) => ({ x: b.x / far, y: b.y / far, r: b.r }));
+    const settle = () => { box.classList.remove('scan-swelling'); el.firstElementChild?.setAttribute('d', ''); };
+    box.classList.add('scan-swelling');
+    const stop = run(400, (t) => {
+      const go = smooth(part(t, 0, 0.7));
+      // Slightly too large for a moment, like everything that lands here.
+      const r = at.r * (smooth(part(t, 0.12, 0.78)) + 0.03 * Math.sin(Math.PI * part(t, 0.7, 1)));
+      const drops = balls.map((b) => ({ x: b.x * (1 - go), y: b.y * (1 - go), r: b.r }));
+      el.firstElementChild?.setAttribute('d', gooPath([{ x: 0, y: 0, r }, ...drops], drops.map((_, i) => [0, i + 1]), 30));
+    }, settle);
+    return () => { stop(); settle(); };
+  }, [liquid]);
+  return <svg ref={svg} className="scan-drops scan-swell" viewBox="-52 -52 104 104" width="104" height="104" aria-hidden="true"><path /></svg>;
+}
+
+/** A removed food's sticker sags into a drop, which falls off and shrinks to nothing. */
+function melt(sticker: Element): () => void {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'goo-layer scan-melt');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  svg.append(path);
+  const { x, y, r } = ballOf(sticker);
+  document.body.append(svg);
+  const stop = run(300, (t) => {
+    const top = { x, y, r: r * (1 - smooth(part(t, 0, 0.7))) };
+    const drop = { x, y: y + 40 * part(t, 0, 0.8) ** 1.2, r: r * 0.62 * (1 - smooth(part(t, 0.6, 1))) };
+    path.setAttribute('d', gooPath([top, drop], undefined, 16));
+  }, () => svg.remove());
+  return () => { stop(); svg.remove(); };
+}
+
 /**
  * Peels a copy of the row away while the real one is removed at once, and slides what follows up into the gap.
+ * Its sticker melts instead; the result ends that early.
  * Call it just before the removal: everything is measured now and first drawn with the row already gone.
  */
-function peel(row: HTMLElement | null) {
+function peel(row: HTMLElement | null): (() => void) | undefined {
   const list = row?.parentElement;
   if (!row || !list || reducedMotion()) return;
   const copy = row.cloneNode(true) as HTMLElement;
@@ -421,7 +554,10 @@ function peel(row: HTMLElement | null) {
       );
     }
   }
+  const sticker = row.querySelector('.sticker');
   list.append(copy);
+  // With nothing left to list, the camera is next.
+  return sticker && list.querySelectorAll('.scan-item:not(.scan-peel)').length > 1 ? melt(sticker) : undefined;
 }
 
 function ManualEntry({ onCode, onBack }: { onCode(code: string): void; onBack(): void }) {

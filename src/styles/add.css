@@ -4,7 +4,11 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas: 'scan scan' 'search quick' 'search new' 'exercise exercise';
   gap: 0.625rem;
+  position: relative;
+  isolation: isolate;
 }
+/* The liquid between the blocks, behind them. See Pour in AddSheet.tsx. */
+.add-pour { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .btn.add-block {
   display: flex;
   align-items: center;
@@ -26,8 +30,7 @@
 .btn.add-block:active { transform: none; scale: 0.96; box-shadow: none; }
 .add-block :is(.sticker, .icon) { transition: rotate var(--time-press) ease-out, scale var(--time-press) ease-out; }
 .add-block:active :is(.sticker, .icon) { rotate: -8deg; scale: 1.08; }
-/* The menu's entrance, all of it within 0.45s: blocks, their stickers, then the foods below. */
-.add-entering .add-block { animation: rise 0.24s calc(var(--i) * 25ms) var(--ease-out) backwards; }
+/* The menu's entrance, all of it within 0.5s: the blocks pour in (see AddSheet.tsx), their stickers pop, then the foods below. */
 .add-entering .add-block :is(.sticker, .icon) { animation: pop 0.28s calc(40ms + var(--i) * 25ms) var(--ease-pop) backwards; }
 .add-entering .recent > :is(h3, .food-state), .add-entering .recent li { animation: rise 0.22s calc(130ms + var(--i, 0) * 12ms) var(--ease-out) backwards; }
 .add-entering .food-state .sticker { animation: pop 0.28s 150ms var(--ease-pop) backwards; }
@@ -104,13 +107,12 @@
 .food-state strong { font-weight: 600; }
 
 /* Rows about to load: a round sticker and a bar */
-.food-loading { display: grid; gap: 1.5rem; padding-top: 0.75rem; }
-/* Waits a moment, so a list that loads at once never flashes these. Then breathes, row after row. */
+.food-loading { position: relative; display: grid; gap: 1.5rem; padding-top: 0.75rem; }
+/* Waits a moment, so a list that loads at once never flashes these. */
 .food-loading { animation: fade 0.2s 0.15s ease-out backwards; }
-.food-loading span { display: flex; align-items: center; gap: 0.75rem; animation: food-loading 0.9s ease-in-out infinite alternate; }
-.food-loading span:nth-child(2) { animation-delay: 0.2s; }
-.food-loading span:nth-child(3) { animation-delay: 0.4s; }
-@keyframes food-loading { to { opacity: 0.45; } }
+.food-loading span { display: flex; align-items: center; gap: 0.75rem; }
+/* Two balls that merge and part on the first round, taking no room of their own. */
+.food-balls { position: absolute; top: 0.75rem; left: 0; fill: var(--lime); }
 .food-loading span::before { content: ''; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--lime-soft); }
 .food-loading span::after { content: ''; width: 55%; height: 16px; border-radius: 8px; background: var(--well); }
 .food-loading span:nth-child(2)::after { width: 38%; }

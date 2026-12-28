@@ -1,9 +1,11 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import type { LogEntry } from '../types';
 import { NUTRIENTS, microTotals, type Nutrient } from '../lib/nutrients';
 import { Button, formatAmount, formatNutrient } from '../ui';
 import { Sticker, type Tone } from '../ui/Emoji';
-import { step } from '../ui/motion';
+import { gooPath, mix, part, run, smooth } from '../ui/goo';
+import { easeOut, reducedMotion, step } from '../ui/motion';
+import { liquid, pour } from './Calendar';
 
 const GROUPS: { group: Nutrient['group']; title: string; emoji: string; tone: Tone; hint?: string }[] = [
   { group: 'vitamin', title: 'Vitamins', emoji: '🍊', tone: 'lime' },
@@ -13,6 +15,7 @@ const GROUPS: { group: Nutrient['group']; title: string; emoji: string; tone: To
 
 export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; heading: string; onClose(): void }) {
   const title = useRef<HTMLHeadingElement>(null);
+  const page = useRef<HTMLElement>(null);
   const { entries: count, totals } = microTotals(entries);
 
   // Said once for the page; a row only repeats it when it knows even less.
@@ -23,8 +26,12 @@ export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; 
     title.current?.focus();
   }, []);
 
+  // Once per opening. Refreshed figures change in place.
+  const filled = best > 0;
+  useLayoutEffect(() => (filled && page.current ? surface(page.current) : undefined), [filled]);
+
   return (
-    <main className="page nutrients">
+    <main ref={page} className="page nutrients">
       <div className="nutrients-top">
         <header className="page-head">
           <h1 ref={title} tabIndex={-1}>Nutrients</h1>
@@ -85,4 +92,49 @@ export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; 
       </p>
     </main>
   );
+}
+
+/** Each group's sticker rises out of a drop, and its bars pour in behind one. All in a single loop. */
+function surface(page: HTMLElement): () => void {
+  if (reducedMotion()) return () => undefined;
+  const moves: { start: number; ms: number; draw(t: number): void; finish(): void; done?: boolean }[] = [];
+  [...page.querySelectorAll('section')].forEach((section, group) => {
+    const sticker = section.querySelector<HTMLElement>('.nutrient-heading .sticker');
+    if (sticker) {
+      const r = sticker.offsetWidth / 2, layer = liquid(sticker, getComputedStyle(sticker).backgroundColor);
+      sticker.style.background = 'none';
+      moves.push({
+        start: group * 35, ms: 420,
+        draw: (t) => layer.paths[0]!.setAttribute('d', gooPath([
+          // The top comes up first, on a neck, then draws the rest in after it.
+          { x: r, y: r * mix(1.75, 0.6, easeOut(part(t, 0, 0.4))) + r * 0.4 * smooth(part(t, 0.45, 0.8)), r: r * (0.5 * easeOut(part(t, 0, 0.3)) + 0.58 * smooth(part(t, 0.4, 0.75)) - 0.08 * smooth(part(t, 0.75, 1))) },
+          { x: r, y: r * mix(1.85, 1, smooth(part(t, 0.45, 0.75))), r: r * 0.42 * easeOut(part(t, 0, 0.2)) },
+        ], undefined, r * 1.2)),
+        finish: () => { layer.remove(); sticker.style.background = ''; },
+      });
+    }
+    // The square bars of the last group only slide: see nutrients.css.
+    if (section.classList.contains('nutrients-limit')) return;
+    section.querySelectorAll<HTMLElement>('.nutrient-fill').forEach((fill, row) => {
+      const width = fill.offsetWidth, r = fill.offsetHeight / 2;
+      if (width < 4 * r) return; // Too short to hold a drop: it slides as well.
+      const layer = liquid(fill.parentElement!, getComputedStyle(fill).backgroundColor);
+      fill.style.opacity = '0';
+      moves.push({
+        start: group * 35 + row * 15, ms: 400,
+        draw: (t) => layer.paths[0]!.setAttribute('d', pour(0, width, r, t)),
+        finish: () => { layer.remove(); fill.style.opacity = ''; },
+      });
+    });
+  });
+  const total = Math.max(0, ...moves.map((m) => m.start + m.ms));
+  const finish = () => moves.forEach((m) => m.finish());
+  const stop = run(total, (t) => {
+    for (const m of moves) {
+      if (m.done) continue;
+      const own = part(t * total, m.start, m.start + m.ms);
+      if (own === 1) { m.done = true; m.finish(); } else m.draw(own);
+    }
+  }, finish);
+  return () => { stop(); finish(); };
 }

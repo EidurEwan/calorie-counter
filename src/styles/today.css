@@ -17,7 +17,8 @@ body::before {
 .loading-note { animation: fade 0.3s 0.4s ease-out backwards; }
 
 /* Today */
-.today { padding-top: 0; padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
+/* Clipped sideways: a sticker or row that peels away may lean past the edge of a narrow screen. */
+.today { overflow-x: clip; padding-top: 0; padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
 .today-top {
   position: relative;
   margin-inline: -1.25rem;
@@ -42,11 +43,10 @@ body::before {
 .dial svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .dial .dial-track, .dial .dial-arc { fill: none; stroke-width: 22; }
 .dial .dial-track { stroke: #fff; }
-.dial .dial-arc { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset var(--time-value) var(--ease-out), opacity 0.15s; }
-/* Runs back to the top before it disappears. */
-.dial .dial-arc-empty { opacity: 0; transition: stroke-dashoffset var(--time-value) var(--ease-out), opacity 0.1s 0.3s; }
-.dial .dial-arc-first { animation: arc-fill var(--time-value) var(--ease-out) backwards; }
-@keyframes arc-fill { from { stroke-dashoffset: 100; } }
+.dial .dial-arc { stroke: var(--accent); stroke-linecap: round; }
+.dial .dial-arc-empty { opacity: 0; }
+/* The liquid end of the arc and its loose drop, only while the arc moves: Dial.tsx draws both. */
+.dial-goo { fill: var(--accent); }
 .dial-foods { position: absolute; inset: 0; pointer-events: none; }
 /* Turning the spot carries its sticker along the ring, in step with the arc. The inner turn keeps it upright. */
 .dial-spot, .dial-upright { position: absolute; transition: transform var(--time-value) var(--ease-out); }
@@ -56,8 +56,9 @@ body::before {
 .dial-sticker { display: block; }
 /* The green rim joins the sticker to the arc and parts it from its neighbours. */
 .dial-sticker .sticker { width: 48px; height: 48px; border: 3px solid var(--accent); font-size: 1.625rem; }
-/* Lands as the arc reaches it: Dial.tsx works out the delay. */
-.dial-sticker-new { animation: pop 0.3s var(--delay, 0ms) var(--ease-pop) backwards; }
+/* Surfaces from the green as the arc reaches it: Dial.tsx works out the delay. */
+.dial-sticker-new { animation: surface 0.3s var(--delay, 0ms) var(--ease-pop) backwards; }
+@keyframes surface { from { transform: scale(0); } }
 
 .dial-reading { position: relative; display: grid; justify-items: center; text-align: center; }
 .dial-number { font-size: 4rem; font-weight: 600; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
@@ -189,8 +190,8 @@ body::before {
   transition: transform var(--time-press) ease-out;
 }
 .nav-tab:active, .nav-add:active { transform: scale(0.97); }
-.nav-icon { position: relative; isolation: isolate; display: grid; place-items: center; width: 60px; height: 32px; transition: color var(--time-press) ease-out; }
-/* The current tab: a filled shape grows behind the icon, and a heavier label. The clear border shows in forced colours. */
+.nav-icon { position: relative; isolation: isolate; display: grid; place-items: center; width: 60px; height: 32px; }
+/* The current tab: a filled shape behind the icon, and a heavier label. The clear border shows in forced colours. */
 .nav-icon::before {
   content: '';
   position: absolute;
@@ -200,14 +201,22 @@ body::before {
   border-radius: 16px;
   background: #fff;
   opacity: 0;
-  transform: scaleX(0.4);
-  transition: transform var(--time-leave) var(--ease-in), opacity var(--time-press) ease-out;
 }
 .nav-tab[aria-current] { color: #fff; font-weight: 600; }
 .nav-tab[aria-current] .nav-icon { color: var(--text); }
-.nav-tab[aria-current] .nav-icon::before { opacity: 1; transform: none; transition: transform var(--time-enter) var(--ease-pop), opacity 0.08s; }
+.nav-tab[aria-current] .nav-icon::before { opacity: 1; }
+/* On its way between tabs the shape is drawn as liquid instead, over the icons and behind the plus button. */
+.nav-pill { position: absolute; inset: 0; z-index: 1; display: none; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.nav-pill-shape { fill: #fff; }
+.nav-pill-icon { color: var(--text); }
+.nav-flowing .nav-pill { display: block; }
+.nav-flowing .nav-tab[aria-current] .nav-icon { color: var(--edge-soft); }
+.nav-flowing .nav-tab[aria-current] .nav-icon::before { opacity: 0; }
 .nav-tab:focus-visible { outline-color: #fff; outline-offset: -5px; }
 .nav-add {
+  --face: var(--accent);
+  position: relative;
+  z-index: 2;
   display: grid;
   place-items: center;
   width: 80px;
@@ -216,15 +225,18 @@ body::before {
   padding: 0;
   border: 5px solid #fff;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--face);
   color: var(--accent-text);
   cursor: pointer;
   transition: transform var(--time-press) ease-out;
 }
-.nav-add:active { background: var(--accent-deep); }
+.nav-add:active { --face: var(--accent-deep); }
+/* Covers the button's face and white rim while a drop rises out of it. The white line is painted first, so only its outside shows. */
+.nav-add-face { position: absolute; inset: -5px; width: 80px; height: 80px; overflow: visible; pointer-events: none; }
+.nav-add-face path { fill: var(--face); stroke: #fff; stroke-width: 10; stroke-linejoin: round; paint-order: stroke; }
 .nav-add:focus-visible { outline-color: #fff; outline-offset: -13px; }
 /* A quarter turn ends on the same plus, so nothing has to be undone on screen. */
-.nav-add .icon { width: 36px; height: 36px; stroke-width: 2.6; transition: transform var(--time-enter) var(--ease-pop); }
+.nav-add .icon { position: relative; width: 36px; height: 36px; stroke-width: 2.6; transition: transform var(--time-enter) var(--ease-pop); }
 .nav-add:active .icon { transform: rotate(25deg); }
 .nav-add-open .icon { transform: rotate(90deg); }
 
@@ -247,11 +259,17 @@ body::before {
   color: #fff;
   font-size: 0.9375rem;
   line-height: 1.4;
-  animation: toast-in 0.22s var(--ease-out);
 }
-.toast-leaving { animation: toast-out var(--time-leave) var(--ease-in) forwards; }
-@keyframes toast-out { to { transform: translateY(0.5rem); opacity: 0; } }
-@keyframes toast-in { from { transform: translateY(0.75rem); opacity: 0; } }
+/* While it buds off the bar or sinks back, Today.tsx draws the box as liquid behind these words, and behind the bar. */
+.toast-goo { z-index: 1; }
+.toast-goo path { fill: var(--text); }
+.toast-box[data-goo='in'], .toast-box[data-goo='out'] { background: none; }
+.toast-box[data-goo='in'] > * { animation: fade 0.12s calc(var(--wait, 0ms) + 0.14s) ease-out backwards; }
+.toast-box[data-goo='in'] > .btn { animation-delay: calc(var(--wait, 0ms) + 0.26s); }
+.toast-box[data-goo='out'] > * { opacity: 0; transition: opacity 0.08s; }
+.toast-box[data-goo='swap'] > * { animation: fade 0.2s ease-out backwards; }
+/* A drop on its way to another screen passes behind the nav bar and the strip under the clock. */
+.screen-goo { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
 .toast-box p { min-width: 0; padding-block: 0.25rem; overflow-wrap: anywhere; }
 .toast-box .btn { flex: none; padding-inline: 1.125rem; border-radius: 18px; background: #fff; color: var(--accent); font-weight: 600; }
 .toast-box .btn:active { background: var(--lime-soft); transform: scale(0.97); }
@@ -259,5 +277,6 @@ body::before {
 
 @media (forced-colors: active) {
   .dial .dial-track { stroke: GrayText; }
+  .dial-goo { fill: Highlight; }
   .nav-bar, .toast-box, .macro-track { border: 1px solid CanvasText; }
 }

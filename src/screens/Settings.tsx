@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Profile, Target } from '../types';
 import { parseBackup, toBackup, type BackupResult } from '../lib/backup';
 import { localDate, proteinFor, targetFor } from '../lib/calc';
 import { readAll, replaceAll } from '../lib/db';
 import { Sticker } from '../ui/Emoji';
-import { Button, Sheet, formatAmount, formatWhole, useSave } from '../ui';
+import { Button, Sheet, formatAmount, formatWhole, useSave, wellUpFill } from '../ui';
 import { useCount } from '../ui/motion';
 import { goalEmoji, goalLabel, Setup, TargetStep } from './Setup';
 
@@ -74,7 +74,7 @@ export function Settings({ profile, targets, onChanged, onClose }: Props) {
           <div className="settings-figure tone-lime"><dt><Sticker emoji="🔥" />Calories</dt><dd>{formatWhole(shownKcal)} <span>kcal</span></dd></div>
           <div className="settings-figure tone-pink"><dt><Sticker emoji="🍗" />Protein</dt><dd>{formatWhole(shownProtein)} <span>g</span></dd></div>
         </dl>
-        <div role="status">{saved && <p className="settings-status done"><StatusIcon done />Saved. New targets apply from today, and earlier days keep theirs.</p>}</div>
+        <div role="status">{saved && <Status done fresh>Saved. New targets apply from today, and earlier days keep theirs.</Status>}</div>
         <div className="settings-actions">
           <Button onClick={() => { setSaved(false); setView('details'); }}>Update goal or body details</Button>
           <Button onClick={() => { setSaved(false); setView('targets'); }}>Set targets myself</Button>
@@ -93,6 +93,21 @@ function StatusIcon({ done }: { done?: boolean }) {
       <circle cx="12" cy="12" r="9" />
       <path d={done ? 'm8 12.5 2.75 2.75L16 9.5' : 'M12 7.5v5.5M12 16.25v.01'} />
     </svg>
+  );
+}
+
+/** `fresh` is for something that just happened: the message wells up as a drop. */
+function Status({ done, fresh, children }: { done: boolean; fresh: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  // Only as it appears. A fresh message is always a new one.
+  useLayoutEffect(() => {
+    if (fresh && ref.current) return wellUpFill(ref.current, 'var(--lime-soft)', 'var(--lime)');
+  }, []);
+  return (
+    <p ref={ref} className={`settings-status${done ? ' done' : ''}${fresh ? ' fresh' : ''}`}>
+      <StatusIcon done={done} />
+      {children}
+    </p>
   );
 }
 
@@ -159,10 +174,9 @@ function Backup({ onRestored }: { onRestored(): Promise<void> }) {
     <section className="stack">
       <div className="settings-title"><Sticker emoji="💾" tone="sky" /><h2>Backup</h2></div>
       <p>Your log is stored only on this phone. A backup is a file with your foods, log, body details and targets.</p>
-      <p key={last} className={`settings-status${last ? ' done' : ''}${last !== lastAtOpening ? ' fresh' : ''}`}>
-        <StatusIcon done={Boolean(last)} />
+      <Status key={last} done={Boolean(last)} fresh={last !== lastAtOpening}>
         {last ? `Last backup: ${niceDate(last)}` : 'No backup made on this phone yet'}
-      </p>
+      </Status>
       <div className="settings-actions">
         <Button variant="primary" disabled={!ready} onClick={() => void save()}>Save a backup</Button>
         <Button onClick={() => file.current?.click()}>Restore a backup</Button>
