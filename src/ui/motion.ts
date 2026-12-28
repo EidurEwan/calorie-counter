@@ -51,3 +51,36 @@ export function useEntered(): boolean {
   }, []);
   return entered;
 }
+
+/** Swells past full size and settles, for something new. */
+export function popOut(t: number): number {
+  const u = Math.min(1, Math.max(0, t)) - 1;
+  return 1 + 2.4 * u ** 3 + 1.4 * u ** 2;
+}
+
+/**
+ * Moves from what was last shown to `target` whenever `key` changes. `mix` gets the old state, the new one and
+ * the time from 0 to 1. The first state shows at once unless `from` is given. Without motion it returns the target.
+ */
+export function useTween<T>(target: T, key: string, mix: (from: T, to: T, t: number) => T, ms: number, from?: T): T {
+  const [moving, setMoving] = useState<{ state: T } | undefined>(() => (from === undefined || reducedMotion() ? undefined : { state: from }));
+  const shown = useRef(moving ? moving.state : target);
+  const settled = useRef(moving ? undefined : key);
+  useLayoutEffect(() => {
+    if (settled.current === key) { shown.current = target; return; }
+    const start = shown.current;
+    const finish = () => { shown.current = target; settled.current = key; setMoving(undefined); };
+    if (reducedMotion() || document.visibilityState === 'hidden') { finish(); return; }
+    const show = (state: T) => { shown.current = state; setMoving({ state }); };
+    show(mix(start, target, 0));
+    const began = performance.now();
+    let frame = requestAnimationFrame(function tick(now) {
+      const t = (now - began) / ms;
+      if (t >= 1) { finish(); return; }
+      show(mix(start, target, Math.max(0, t)));
+      frame = requestAnimationFrame(tick);
+    });
+    return () => { cancelAnimationFrame(frame); settled.current = undefined; };
+  }, [key]);
+  return moving ? moving.state : target;
+}

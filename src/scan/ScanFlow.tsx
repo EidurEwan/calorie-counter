@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import type { Food, NewFood } from '../types';
 import { barcodeProblem, isShopCode, normalizeBarcode } from '../lib/barcode';
 import { nutritionWarning, scaleNutrition } from '../lib/calc';
@@ -6,7 +6,9 @@ import { addFood, getFoodByBarcode, logFoods, updateFood } from '../lib/db';
 import { foodEmoji } from '../lib/emoji';
 import { lookupBarcode } from '../lib/lookup';
 import { Button, Field, FoodForm, formatWhole, parseNumber, PortionPicker, Sheet, toInput } from '../ui';
+import { DayBudget } from '../ui/DayBudget';
 import { Sticker } from '../ui/Emoji';
+import { Wave } from '../ui/Goo';
 import { reducedMotion, step as order, useCount } from '../ui/motion';
 import { ScanIcon, Scanner } from './Scanner';
 import './scan.css';
@@ -182,6 +184,9 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
     const amount = parseAmount(i.text);
     return isAmount(amount) ? sum + scaleNutrition(i.food.per100, amount).kcal : sum;
   }, 0);
+  /** An amount chosen now comes on top of what is waiting to be logged. */
+  const day = useContext(DayBudget);
+  const budget = useMemo(() => day && { ...day, before: day.before + groupKcal }, [day?.before, day?.room, day?.past, groupKcal]);
   const count = items.length === 1 ? '1 item' : `${items.length} items`;
 
   const errorLine = error && <p className="scan-error" role="alert">{error}</p>;
@@ -190,6 +195,7 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
   const screen = (title: string, top: ReactNode, rest: ReactNode, plain = false) => (
     <div className={plain ? 'scan-inner scan-plain' : 'scan-inner'}>
       <div className="scan-block">
+        {!plain && <Wave color="var(--main)" />}
         <div key={step.kind} className="scan-column">
           <div className="scan-top">
             <h2 ref={heading} tabIndex={-1} className="scan-title">{title}</h2>
@@ -367,7 +373,7 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
 
   return (
     <div className={step.kind === 'portion' ? 'scan-screen scan-screen-plain' : 'scan-screen'} role="dialog" aria-modal="true" aria-label="Scan food">
-      {body()}
+      <DayBudget value={budget}>{body()}</DayBudget>
       {asking && (
         <Sheet title="Close without logging?" onClose={() => setAsking(false)}>
           <p>What you scanned has not been logged yet.</p>

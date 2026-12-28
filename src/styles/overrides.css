@@ -1,6 +1,3 @@
-@media (max-width: 340px) {
-  .dial-number { font-size: 2.75rem; }
-}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   /* On their own, so a browser that doesn't know one still applies the rest. */
@@ -15,6 +12,8 @@
   .choice-option:has(input:checked) { border-color: Highlight; }
   .choice-option input { appearance: auto; background: none !important; }
   .sheet { border: 1px solid CanvasText; }
-  .dial circle { stroke: Highlight; }
-  .macro-fill, .day-mark.near { forced-color-adjust: none; }
+  /* Plain backgrounds would hide the text on them. The ones that show a figure stay. */
+  .goo:not(.goo-data) { display: none; }
+  .goo-data, .dial-ball, .food-ball, .week ~ .day, .key { forced-color-adjust: none; }
+  .fused-cells > *, .nutrition-lead, .stepper, .add-find, .figure-block { border: 1px solid CanvasText; }
 }

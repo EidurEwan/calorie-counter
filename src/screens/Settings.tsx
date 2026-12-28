@@ -5,6 +5,7 @@ import { localDate, proteinFor, targetFor } from '../lib/calc';
 import { readAll, replaceAll } from '../lib/db';
 import { Sticker } from '../ui/Emoji';
 import { Button, Sheet, formatAmount, formatWhole, useSave } from '../ui';
+import { Fused, Wave } from '../ui/Goo';
 import { useCount } from '../ui/motion';
 import { goalEmoji, goalLabel, Setup, TargetStep } from './Setup';
 
@@ -54,7 +55,8 @@ export function Settings({ profile, targets, onChanged, onClose }: Props) {
 
   return (
     <main className="page settings">
-      <div className="settings-opening form-opening tone-sky">
+      <div className="settings-opening form-opening">
+        <Wave color="var(--move)" />
         <header className="page-head">
           <h1 ref={heading} tabIndex={-1}>Settings</h1>
           <Button variant="quiet" onClick={onClose}>Close</Button>
@@ -70,10 +72,10 @@ export function Settings({ profile, targets, onChanged, onClose }: Props) {
 
       <section className="stack">
         <h2>Daily targets</h2>
-        <dl className="settings-targets">
-          <div className="settings-figure tone-lime"><dt><Sticker emoji="🔥" />Calories</dt><dd>{formatWhole(shownKcal)} <span>kcal</span></dd></div>
-          <div className="settings-figure tone-pink"><dt><Sticker emoji="🍗" />Protein</dt><dd>{formatWhole(shownProtein)} <span>g</span></dd></div>
-        </dl>
+        <Fused as="dl" cols={[1.5, 1]} fills={['var(--main)', 'var(--protein)']}>
+          <div className="settings-figure"><dt><Sticker emoji="🔥" />Calories</dt><dd>{formatWhole(shownKcal)} <span>kcal</span></dd></div>
+          <div className="settings-figure"><dt><Sticker emoji="🍗" />Protein</dt><dd>{formatWhole(shownProtein)} <span>g</span></dd></div>
+        </Fused>
         <div role="status">{saved && <p className="settings-status done"><StatusIcon done />Saved. New targets apply from today, and earlier days keep theirs.</p>}</div>
         <div className="settings-actions">
           <Button onClick={() => { setSaved(false); setView('details'); }}>Update goal or body details</Button>
@@ -157,15 +159,15 @@ function Backup({ onRestored }: { onRestored(): Promise<void> }) {
 
   return (
     <section className="stack">
-      <div className="settings-title"><Sticker emoji="💾" tone="sky" /><h2>Backup</h2></div>
+      <div className="settings-title"><Sticker emoji="💾" tone="move" /><h2>Backup</h2></div>
       <p>Your log is stored only on this phone. A backup is a file with your foods, log, body details and targets.</p>
       <p key={last} className={`settings-status${last ? ' done' : ''}${last !== lastAtOpening ? ' fresh' : ''}`}>
         <StatusIcon done={Boolean(last)} />
         {last ? `Last backup: ${niceDate(last)}` : 'No backup made on this phone yet'}
       </p>
-      <div className="settings-actions">
+      <div className="settings-pair">
         <Button variant="primary" disabled={!ready} onClick={() => void save()}>Save a backup</Button>
-        <Button onClick={() => file.current?.click()}>Restore a backup</Button>
+        <Button onClick={() => file.current?.click()}>Restore</Button>
       </div>
       <input
         ref={file} type="file" accept=".json,application/json" hidden aria-label="Backup file"

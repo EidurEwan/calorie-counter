@@ -4,7 +4,10 @@ import { addDays, average, macroTotals, proteinFor, summarize, targetFor } from 
 /** A finished day this close to its target, over or under, counts as near it. */
 const NEAR = 0.1;
 
-export interface DayStatus { date: string; logged: boolean; nearTarget: boolean; proteinMet: boolean; eaten: number }
+export interface DayStatus { date: string; logged: boolean; nearTarget: boolean; proteinMet: boolean; eaten: number;
+  /** Calories left of the target and the counted exercise. Negative when over. */
+  remaining: number;
+}
 export interface MonthStats {
   /** One per day of the month. */
   days: DayStatus[];
@@ -43,7 +46,7 @@ export function monthStats(
     const target = targetFor(targets, date) ?? 0;
     const { eaten, remaining } = summarize(all, target);
     return {
-      date, logged, eaten,
+      date, logged, eaten, remaining,
       nearTarget: logged && Math.abs(remaining) <= target * NEAR,
       proteinMet: logged && macroTotals(all).protein >= proteinFor(targets, date, profile),
     };

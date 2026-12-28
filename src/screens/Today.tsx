@@ -1,15 +1,19 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { LogEntry, Profile, Target } from '../types';
 import { addDays, average, localDate, macroTotals, proteinFor, summarize, targetFor } from '../lib/calc';
 import { entriesBetween, updateEntry } from '../lib/db';
 import { entryEmoji, PLATE } from '../lib/emoji';
 import { ScanFlow } from '../scan/ScanFlow';
 import { Button, Count, formatAmount, formatWhole } from '../ui';
+import { DayBudget } from '../ui/DayBudget';
 import { Sticker } from '../ui/Emoji';
-import { reducedMotion, step } from '../ui/motion';
+import { Goo, useSize, Wave } from '../ui/Goo';
+import { circle, melt } from '../ui/metaballs';
+import { reducedMotion, step, useTween } from '../ui/motion';
 import { AddSheet } from './AddSheet';
+import { mixThread, threadShapes, type Bead } from './arch';
 import { Calendar } from './Calendar';
-import { Dial, entryElements, peelAway } from './Dial';
+import { Dial } from './Dial';
 import { EditSheet } from './EditSheet';
 import { Macros } from './Macros';
 import { NavBar } from './NavBar';
@@ -20,7 +24,7 @@ const AVERAGE_DAYS = 7;
 const TOAST_MS = 10_000;
 /** Matches --time-leave in styles/motion.css. */
 const LEAVE_MS = 180;
-/** A closing sheet covers the screen for this long. Changes show from here on, so the ring isn't half done behind it. */
+/** A closing sheet covers the screen for this long. Changes show from here on, so the arch isn't half done behind it. */
 const UNCOVER_MS = 140;
 
 interface Day { date: string; entries: LogEntry[]; weekAverage?: number }
@@ -74,7 +78,7 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
   const [toast, setToast] = useState<Toast>();
   const undoing = useRef(false);
   const uncovered = useRef(0);
-  // The day the app opened on, until another day or screen has been shown. Only then does the ring fill from empty.
+  // The day the app opened on, until another day or screen has been shown. Only then does the arch fill from empty.
   const opening = useRef<string | undefined>(date);
   const elsewhere = open !== undefined && open.name !== 'add' && open.name !== 'edit';
   const first = opening.current === date && !elsewhere;
@@ -170,24 +174,30 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
   if (open?.name === 'settings') {
     return <Settings profile={profile} targets={targets} onChanged={onChanged} onClose={finish} />;
   }
-  if (open?.name === 'scan') {
-    return (
-      <ScanFlow
-        at={at}
-        onCancel={finish}
-        onDone={(logged) => {
-          finish();
-          if (logged > 0) setToast({ message: logged === 1 ? 'Logged 1 food' : `Logged ${logged} foods` });
-        }}
-      />
-    );
-  }
 
   // Never show yesterday's entries under today's date while the new day loads.
   const shown = day?.date === date ? day : undefined;
   const summary = shown && summarize(shown.entries, targetFor(targets, date) ?? 0);
+  /** The day an amount is chosen for, without the entry being changed. */
+  const budget = (entry?: LogEntry) => summary && {
+    before: summary.eaten - (entry && entry.kind !== 'exercise' ? entry.kcal : 0), room: summary.remaining + summary.eaten, past,
+  };
   const heading = new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
+  if (open?.name === 'scan') {
+    return (
+      <DayBudget value={budget()}>
+        <ScanFlow
+          at={at}
+          onCancel={finish}
+          onDone={(logged) => {
+            finish();
+            if (logged > 0) setToast({ message: logged === 1 ? 'Logged 1 food' : `Logged ${logged} foods` });
+          }}
+        />
+      </DayBudget>
+    );
+  }
   if (open?.name === 'nutrients') {
     return <Nutrients entries={shown?.entries ?? []} heading={heading} onClose={() => { close(); window.scrollTo(0, 0); }} />;
   }
@@ -196,6 +206,7 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
     <>
       <main className="page today">
         <div className="today-top">
+          <Wave color="var(--main)" />
           <header className="page-head">
             <h1>{heading}</h1>
             <Button className="icon-btn" aria-label="Settings" onClick={() => setOpen({ name: 'settings' })}><SettingsIcon /></Button>
@@ -214,17 +225,14 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
               <div><dt>Eaten</dt><dd><Count value={summary.eaten} from={first ? 0 : undefined} /></dd></div>
               <div><dt>Target</dt><dd>{formatWhole(summary.target)}</dd></div>
               <div>
-                <dt>Exercise</dt>
-                <dd>
-                  <Count value={summary.burned} from={first ? 0 : undefined} />
-                  {summary.burned > 0 && <span className="figure-note"><Count value={summary.burned / 2} from={first ? 0 : undefined} /> added</span>}
-                </dd>
+                <dt>Exercise adds</dt>
+                <dd><Count value={summary.remaining + summary.eaten - summary.target} from={first ? 0 : undefined} /></dd>
               </div>
             </dl>
           )}
         </div>
 
-        {shown && <Macros first={first} totals={macroTotals(shown.entries)} proteinGoal={proteinFor(targets, date, profile)} onMore={() => setOpen({ name: 'nutrients' })} />}
+        {shown && <Macros first={first} totals={macroTotals(shown.entries)} proteinGoal={proteinFor(targets, date, profile)} />}
 
         {shown && showAverage && (
           <p className="average rise" style={step(first ? 6 : 2)}>
@@ -236,7 +244,13 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
 
         {shown && (
           <section className="timeline-section">
-            <h2 className="rise" style={step(first ? 6 : 2)}>{past ? 'Logged this day' : 'Logged today'}</h2>
+            <div className="timeline-head rise" style={step(first ? 6 : 2)}>
+              <h2>{past ? 'Logged this day' : 'Logged today'}</h2>
+              <Button variant="quiet" aria-label="Vitamins, minerals and more" onClick={() => setOpen({ name: 'nutrients' })}>
+                Nutrients
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" className="icon"><path d="M9.5 5.5 16 12l-6.5 6.5" /></svg>
+              </Button>
+            </div>
             <Timeline
               entries={shown.entries} first={first} onOpen={(entry) => setOpen({ name: 'edit', entry })}
               empty={past ? 'Nothing logged. Anything you add now goes on this day.' : 'Nothing yet. Tap + to add food or exercise.'}
@@ -250,19 +264,23 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
       <ToastRegion toast={toast} />
 
       {open?.name === 'add' && (
-        <AddSheet
-          title={past ? `Add to ${heading}` : 'Add'} at={at} onScan={() => setOpen({ name: 'scan' })}
-          onClose={finish} onLogged={finishSheet}
-        />
+        <DayBudget value={budget()}>
+          <AddSheet
+            title={past ? `Add to ${heading}` : 'Add'} at={at} onScan={() => setOpen({ name: 'scan' })}
+            onClose={finishSheet} onLogged={finishSheet}
+          />
+        </DayBudget>
       )}
       {open?.name === 'edit' && (
-        <EditSheet
-          entry={open.entry} onClose={close} onSaved={finishSheet}
-          onDeleted={(entry) => {
-            finishSheet();
-            setToast({ message: `${entry.name} deleted`, action: { label: 'Undo', run: () => void restore(entry) } });
-          }}
-        />
+        <DayBudget value={budget(open.entry)}>
+          <EditSheet
+            entry={open.entry} onClose={close} onSaved={finishSheet}
+            onDeleted={(entry) => {
+              finishSheet();
+              setToast({ message: `${entry.name} deleted`, action: { label: 'Undo', run: () => void restore(entry) } });
+            }}
+          />
+        </DayBudget>
       )}
     </>
   );
@@ -289,11 +307,61 @@ function ToastRegion({ toast }: { toast: Toast | undefined }) {
   );
 }
 
+/** The elements in `box` that stand for an entry, by entry id. */
+function entryElements(box: HTMLElement): Map<string, HTMLElement> {
+  return new Map([...box.querySelectorAll<HTMLElement>('[data-entry]')].map((el) => [el.dataset.entry!, el]));
+}
+
+/** Leaves a lifeless copy of a removed row in `box` for a moment, so it peels away while the real list has already moved on. */
+function peelAway(removed: HTMLElement, box: HTMLElement, top: number) {
+  const copy = removed.cloneNode(true) as HTMLElement;
+  delete copy.dataset.entry;
+  copy.classList.remove('rise');
+  copy.classList.add('timeline-leaving');
+  copy.style.top = `${top}px`;
+  copy.inert = true;
+  copy.setAttribute('aria-hidden', 'true');
+  box.append(copy);
+  // Matches --time-leave and --ease-in. The end is held only until the copy is gone.
+  const leaving = copy.animate(
+    [{ transform: 'none', opacity: 1 }, { opacity: 0, offset: 0.8 }, { transform: 'translate(10px, -14px) rotate(4deg)', opacity: 0 }],
+    { duration: LEAVE_MS, easing: 'cubic-bezier(0.5, 0, 0.9, 0.5)', fill: 'forwards' },
+  );
+  leaving.onfinish = leaving.oncancel = () => copy.remove();
+}
+
+const BEAD = 22;
+const tone = (entry: LogEntry | undefined) => (entry?.kind === 'exercise' ? 'var(--move)' : 'var(--main-pale)');
+
+/** The gooey thread that joins the stickers of the list. Rows can be of any height, so it follows the real ones. */
+function Thread({ list, entries }: { list: RefObject<HTMLOListElement | null>; entries: LogEntry[] }) {
+  const size = useSize(list);
+  const [beads, setBeads] = useState<Bead[]>([]);
+  useLayoutEffect(() => {
+    if (!list.current) return;
+    setBeads([...entryElements(list.current)].map(([id, row]) => {
+      const sticker = row.querySelector<HTMLElement>('.entry-sticker');
+      return { id, y: row.offsetTop + (sticker ? sticker.offsetTop + sticker.offsetHeight / 2 : row.offsetHeight / 2), r: BEAD };
+    }));
+  }, [list, size, entries]);
+  const shown = useTween(beads, beads.map((b) => `${b.id}:${b.y}`).join('|'), mixThread, 300);
+  if (beads.length === 0) return null;
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  return (
+    <Goo
+      className="thread" k={18} deps={[shown]} shapes={() => threadShapes(shown, BEAD)}
+      fill={() => melt('to bottom', shown.map((b) => ({ color: tone(byId.get(b.id)), from: b.y - BEAD + 4, to: b.y + BEAD - 4 })))}
+    />
+  );
+}
+
 interface TimelineProps { entries: LogEntry[]; first: boolean; empty: string; onOpen(entry: LogEntry): void }
 
-/** The day's entries. New rows rise in; a deleted one peels away while the rows below slide up. */
+/** The day's entries, newest first. New rows rise in; a deleted one peels away while the rows below slide up. */
 function Timeline({ entries, first, empty, onOpen }: TimelineProps) {
   const box = useRef<HTMLDivElement>(null);
+  const rows = useRef<HTMLOListElement>(null);
+  const newest = useMemo(() => [...entries].reverse(), [entries]);
   const last = useRef<Map<string, { row: HTMLElement; top: number }>>(undefined);
   const scrolled = useRef(0);
   scrolled.current = window.scrollY; // Before the list changes: a shorter page may have to scroll up.
@@ -311,11 +379,7 @@ function Timeline({ entries, first, empty, onOpen }: TimelineProps) {
     for (const [id, { row, top }] of before) {
       if (now.has(id)) continue;
       removed = true;
-      peelAway(row, list, (copy) => {
-        copy.classList.add('timeline-leaving');
-        copy.style.top = `${top}px`;
-        return copy;
-      });
+      peelAway(row, list, top);
     }
     // A gap closes just after its row starts to leave.
     const slide = (el: Element, y: number) => {
@@ -337,16 +401,20 @@ function Timeline({ entries, first, empty, onOpen }: TimelineProps) {
     <div ref={box} className="timeline-box">
       {entries.length === 0 ? (
         <div className="timeline-empty rise" style={step(first ? 7 : 2)}>
-          <Sticker emoji={PLATE} tone="lime" size="xl" />
+          <div className="empty-blob">
+            <Goo fill="var(--main)" k={34} shapes={() => [circle(95, 62, 52), circle(32, 86, 17), circle(160, 34, 20), circle(152, 96, 10)]} />
+            <span className="emoji" aria-hidden="true">{PLATE}</span>
+          </div>
           <p>{empty}</p>
         </div>
       ) : (
-        <ol className="timeline">
-          {entries.map((entry, i) => (
+        <ol ref={rows} className="timeline">
+          {newest.map((entry, i) => (
             <TimelineRow key={entry.id} entry={entry} order={last.current ? 0 : first ? 6 + i : 2} onOpen={() => onOpen(entry)} />
           ))}
         </ol>
       )}
+      {entries.length > 0 && <Thread list={rows} entries={newest} />}
     </div>
   );
 }

@@ -51,14 +51,14 @@ export function FoodSearch({ query, onQuery, onPick }: Props) {
       )}
       {index === 'failed' && (
         <div role="alert" className="food-state">
-          <Sticker emoji="📡" tone="yellow" size="xl" />
+          <Sticker emoji="📡" tone="carbs" size="xl" />
           <p>The food list couldn’t be loaded. Check your connection. Foods you have used before still show here.</p>
           <Button onClick={load}>Try again</Button>
         </div>
       )}
       {!typed && index !== 'loading' && (
         <div className="food-state">
-          {index !== 'failed' && <Sticker emoji="🛒" tone="lime" size="xl" />}
+          {index !== 'failed' && <Sticker emoji="🛒" tone="main" size="xl" />}
           <p>Best for everyday foods. For packaged products, scanning the barcode is more exact.</p>
         </div>
       )}
@@ -69,7 +69,7 @@ export function FoodSearch({ query, onQuery, onPick }: Props) {
           {found.length > 0 && <Results title="Everyday foods" foods={found} onPick={pick} />}
           {Array.isArray(index) && mine.length + found.length === 0 && (
             <div className="food-state">
-              <Sticker emoji="🍽️" tone="lilac" size="xl" />
+              <Sticker emoji="🍽️" tone="fat" size="xl" />
               <p role="status"><strong>No match.</strong> Try fewer words, or go back and choose New food.</p>
             </div>
           )}

@@ -1,44 +1,31 @@
 import type { MacroTotals } from '../types';
-import { Button, Count, formatWhole } from '../ui';
+import { Count, formatWhole } from '../ui';
 import { Sticker } from '../ui/Emoji';
+import { Fused } from '../ui/Goo';
 import { step } from '../ui/motion';
 
 interface Props {
-  totals: MacroTotals; proteinGoal: number; onMore(): void;
-  /** The app was just opened: the figures fill from zero, after the ring has started. */
+  totals: MacroTotals; proteinGoal: number;
+  /** The app was just opened: the figures fill from zero, after the arch has started. */
   first: boolean;
 }
 
 /** Protein against its goal, with carbs and fat as plain totals. */
-export function Macros({ totals, proteinGoal, onMore, first }: Props) {
+export function Macros({ totals, proteinGoal, first }: Props) {
   const { protein, carbs, fat, incomplete } = totals;
-  const share = proteinGoal > 0 ? Math.min(1, protein / proteinGoal) : 1;
   const from = first ? 0 : undefined;
-  const start = first ? 3 : 0;
   return (
-    <section className="macro-panel" aria-label="Protein, carbs and fat">
-      <div className="macro-protein rise" style={step(start)}>
-        <Sticker emoji="🍗" size="lg" />
-        <p><span>Protein</span> <span className="macro-value"><strong><Count value={protein} from={from} /></strong> of {formatWhole(proteinGoal)} g</span></p>
-        <div className="macro-track" aria-hidden="true">
-          {/* Always present, so the first protein of the day grows in too. */}
-          <div className={`macro-fill ${share > 0 ? '' : 'macro-fill-empty'} ${first ? 'macro-fill-first' : ''}`} style={{ width: `${share * 100}%` }} />
-        </div>
-      </div>
-      <dl className="macro-rest rise" style={step(start + 1)}>
-        <div className="macro-carbs"><dt><Sticker emoji="🍞" />Carbs</dt><dd><Count value={carbs} from={from} /> g</dd></div>
-        <div className="macro-fat"><dt><Sticker emoji="🥑" />Fat</dt><dd><Count value={fat} from={from} /> g</dd></div>
-      </dl>
+    <section className="macro-panel rise" style={step(first ? 3 : 0)} aria-label="Protein, carbs and fat">
+      <Fused as="dl" className="macro-trio" cols={[1.34, 1.12, 0.94]} fills={['var(--protein)', 'var(--carbs)', 'var(--fat)']}>
+        <div><dt><Sticker emoji="🍗" />Protein</dt><dd><strong><Count value={protein} from={from} /></strong> of {formatWhole(proteinGoal)} g</dd></div>
+        <div><dt><Sticker emoji="🍞" />Carbs</dt><dd><strong><Count value={carbs} from={from} /></strong> g</dd></div>
+        <div><dt><Sticker emoji="🥑" />Fat</dt><dd><strong><Count value={fat} from={from} /></strong> g</dd></div>
+      </Fused>
       {incomplete > 0 && (
         <p className="hint">
           {incomplete === 1 ? '1 entry is' : `${incomplete} entries are`} missing some of these, so the real totals may be higher.
         </p>
       )}
-      <Button className="macro-more rise" style={step(start + 2)} onClick={onMore}>
-        <Sticker emoji="🍊" tone="lilac" />
-        <span>Vitamins, minerals and more</span>
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" className="icon"><path d="M9 5.5l6.5 6.5L9 18.5" /></svg>
-      </Button>
     </section>
   );
 }

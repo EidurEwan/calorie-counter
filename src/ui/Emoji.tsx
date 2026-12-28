@@ -1,4 +1,4 @@
-export type Tone = 'white' | 'lime' | 'pink' | 'yellow' | 'lilac' | 'sky';
+export type Tone = 'white' | 'main' | 'protein' | 'carbs' | 'fat' | 'move';
 
 /** An emoji on a round sticker. Decorative: the words beside it carry the meaning. */
 export function Sticker({ emoji, tone = 'white', size = 'md' }: { emoji: string; tone?: Tone; size?: 'sm' | 'md' | 'lg' | 'xl' }) {

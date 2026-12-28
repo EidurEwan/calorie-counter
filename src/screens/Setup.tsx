@@ -3,6 +3,7 @@ import type { Activity, Goal, Profile, Sex } from '../types';
 import { LOW_TARGET, PROTEIN_PER_KG, suggestProtein, suggestTarget } from '../lib/calc';
 import { saveSetup } from '../lib/db';
 import { Sticker } from '../ui/Emoji';
+import { Wave } from '../ui/Goo';
 import { Button, Choice, Count, Field, focusFirstError, formatAmount, formatWhole, parseNumber, toInput, useSave } from '../ui';
 
 const activities: { value: Activity; label: string; detail: string; emoji: string }[] = [
@@ -95,7 +96,8 @@ export function Setup({ onDone, initial, onCancel, submitLabel = 'Start' }: Setu
 
   return (
     <main className="page setup">
-      <header className="setup-intro form-opening tone-lime">
+      <header className="setup-intro form-opening">
+        <Wave color="var(--main)" />
         <h1>{initial ? 'Your details' : 'Set your daily targets'}</h1>
         <Sticker emoji="🎯" size="xl" />
         <p>
@@ -180,7 +182,8 @@ export function TargetStep({ profile, submitLabel, current, onBack, onDone }: Ta
 
   return (
     <main className="page setup">
-      <header className="setup-intro form-opening tone-lime">
+      <header className="setup-intro form-opening">
+        <Wave color="var(--main)" />
         <h1 ref={heading} tabIndex={-1}>Your daily targets</h1>
         <Sticker emoji={goalEmoji(profile.goal)} size="xl" />
         <p>
@@ -190,7 +193,7 @@ export function TargetStep({ profile, submitLabel, current, onBack, onDone }: Ta
       </header>
       <form className="stack" onSubmit={submit} noValidate>
         <Field
-          className="field-lead figure-block setup-result setup-result-main tone-lime"
+          className="field-lead figure-block setup-result setup-result-main" block={{ color: 'var(--main)', sticker: 44 }}
           label={<><Sticker emoji="🔥" />Calories</>} suffix="kcal" inputMode="numeric" value={text} error={error}
           hint={<>Suggested: <Count value={suggestion.kcal} from={countFrom(suggestion.kcal)} /> kcal. Change it if you already have a target.</>}
           onChange={(e) => { setText(e.target.value); setError(undefined); }}
@@ -204,7 +207,7 @@ export function TargetStep({ profile, submitLabel, current, onBack, onDone }: Ta
           )}
         </div>
         <Field
-          className="field-lead figure-block setup-result tone-pink"
+          className="field-lead figure-block setup-result" block={{ color: 'var(--protein)', sticker: 44 }}
           label={<><Sticker emoji="🍗" />Protein</>} suffix="g" inputMode="numeric" value={proteinText} error={proteinError}
           hint={<>Suggested: <Count value={suggestedProtein} from={countFrom(suggestedProtein)} />{` g, based on ${formatAmount(PROTEIN_PER_KG[profile.goal])} g per kg of body weight${profile.weightKg > 25 * (profile.heightCm / 100) ** 2 ? ', adjusted for your height' : ''}.`}</>}
           onChange={(e) => { setProteinText(e.target.value); setProteinError(undefined); }}

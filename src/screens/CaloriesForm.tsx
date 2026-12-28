@@ -6,7 +6,7 @@ import { Button, Field, focusFirstError, formatWhole, parseNumber, toInput, useS
 interface Value { name: string; kcal: number; nutrition?: Nutrition }
 
 const MACROS = [
-  ['protein', 'Protein', '🍗', 'pink'], ['carbs', 'Carbs', '🍞', 'yellow'], ['fat', 'Fat', '🥑', 'lilac'],
+  ['protein', 'Protein', '🍗', 'protein'], ['carbs', 'Carbs', '🍞', 'carbs'], ['fat', 'Fat', '🥑', 'fat'],
 ] as const;
 
 interface Props {
@@ -61,7 +61,7 @@ export function CaloriesForm({ kind, initial, emoji, submitLabel, onSubmit }: Pr
   return (
     <form className="stack" onSubmit={submit} noValidate>
       <Field
-        className={`field-lead figure-block ${exercise ? 'tone-sky' : 'tone-lime'}`}
+        className="field-lead figure-block" block={{ color: exercise ? 'var(--move)' : 'var(--main)', sticker: 64 }}
         label={<><Sticker emoji={emoji ?? (exercise ? '💪' : '🔥')} size="lg" />{exercise ? 'Calories burned' : 'Calories'}</>}
         suffix="kcal" inputMode="decimal" value={text} error={error}
         hint={exercise

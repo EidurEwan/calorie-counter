@@ -1,12 +1,13 @@
 /* Setup and settings */
-body:has(.setup) { --top-color: var(--lime); }
-body:has(.settings) { --top-color: var(--sky); }
+body:has(.setup) { --top-color: var(--main); }
+body:has(.settings) { --top-color: var(--move); }
 
 /* The block of colour each of these pages opens with: edge to edge, and up behind the clock. */
 .form-opening {
   margin: calc(-1.25rem - env(safe-area-inset-top)) -1.25rem 0;
-  padding: calc(1.25rem + env(safe-area-inset-top)) 1.25rem 1.75rem;
-  border-radius: 0 0 40px 40px;
+  position: relative;
+  isolation: isolate;
+  padding: calc(1.25rem + env(safe-area-inset-top)) 1.25rem 3rem;
 }
 .setup-intro {
   grid-template-columns: minmax(0, 1fr) auto;
@@ -22,7 +23,7 @@ body:has(.settings) { --top-color: var(--sky); }
 .setup-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
 
 /* A figure to type, on the colour of what it counts. Also leads quick add and exercise. */
-.figure-block { gap: 0.875rem; padding: 1.125rem; border-radius: var(--radius-lg); }
+.figure-block { position: relative; isolation: isolate; gap: 0.875rem; padding: 18px; }
 .figure-block > label { display: flex; align-items: center; gap: 0.75rem; font-size: 1.25rem; font-weight: 600; line-height: 1.25; }
 .figure-block .hint { color: var(--text); }
 .figure-block .field-suffix { padding-right: 1.125rem; font-size: 1.125rem; }
@@ -60,11 +61,19 @@ body:has(.settings) { --top-color: var(--sky); }
 .settings-about dd { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .settings > section + section { padding-top: 2rem; border-top: 2px solid var(--edge-soft); }
 .settings-actions { display: grid; gap: 0.75rem; }
-.settings-targets { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.625rem; }
-.settings-figure { padding: 1rem; border-radius: var(--radius-lg); }
-.settings-figure dt { display: grid; justify-items: start; gap: 0.5rem; margin-bottom: 0.25rem; font-weight: 500; }
+.settings-pair { display: grid; grid-template-columns: 1.4fr 1fr; gap: 0.5rem; }
+.settings-figure { padding: 0.875rem 0 0.875rem 1.25rem; }
+.settings-figure dt { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; font-weight: 500; }
+.settings-figure .sticker { width: 36px; height: 36px; font-size: 1.1875rem; }
 .settings-figure dd { font-size: 2.75rem; font-weight: 600; line-height: 1.05; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-.settings-figure dd span { display: block; font-size: 1rem; font-weight: 500; line-height: 1.4; letter-spacing: 0; }
+.settings-figure dd { white-space: nowrap; }
+.settings-figure dd span { font-size: 1rem; font-weight: 500; letter-spacing: 0; }
+@media (max-width: 350px) {
+  .settings-figure { padding-left: 0.75rem; }
+  .settings-figure dt { gap: 0.25rem; font-size: 0.9375rem; }
+  .settings-figure .sticker { width: 28px; height: 28px; font-size: 0.9375rem; }
+  .settings-figure dd { font-size: 2rem; }
+}
 .settings-title { display: flex; align-items: center; gap: 0.75rem; }
 .settings-status {
   display: flex;
@@ -75,7 +84,7 @@ body:has(.settings) { --top-color: var(--sky); }
   background: var(--well);
   font-weight: 500;
 }
-.settings-status.done { background: var(--lime-soft); }
+.settings-status.done { background: var(--main-soft); }
 .settings-status .icon { flex: none; color: var(--muted); }
 .settings-status.done .icon { color: var(--accent); }
 
@@ -84,11 +93,11 @@ body:has(.settings) { --top-color: var(--sky); }
 .rows > div + div { border-top: 2px solid var(--edge-soft); }
 .rows dt { color: var(--muted); }
 .rows dd { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
-.more-nutrients { padding-inline: 1rem; border: 0; border-radius: 24px; background: var(--lilac-soft); }
+.more-nutrients { padding-inline: 1rem; border: 0; border-radius: 24px; background: var(--fat-soft); }
 .more-nutrients .rows { padding-bottom: 0.5rem; }
 .more-nutrients[open] > .rows { animation: unfold 0.25s var(--ease-out); }
 @keyframes unfold { from { transform: translateY(-10px); opacity: 0; } }
-.more-nutrients .rows > div { border-top: 2px solid var(--lilac); }
+.more-nutrients .rows > div { border-top: 2px solid var(--fat); }
 .more-nutrients .rows dt { color: var(--text); }
 
 /* Edit sheet */

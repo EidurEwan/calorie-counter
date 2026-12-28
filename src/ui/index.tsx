@@ -1,11 +1,14 @@
 import {
-  useEffect, useId, useLayoutEffect, useRef, useState,
+  useContext, useEffect, useId, useLayoutEffect, useRef, useState,
   type ComponentProps, type FormEvent, type ReactNode,
 } from 'react';
 import type { Food, NewFood, Nutrition, Unit } from '../types';
 import { nutritionWarning, scaleNutrition } from '../lib/calc';
 import { foodEmoji } from '../lib/emoji';
+import { DayBudget } from './DayBudget';
 import { Emoji, Sticker } from './Emoji';
+import { Fused, Goo, useSize } from './Goo';
+import { capsule, circle, melt, roundRect } from './metaballs';
 import { MicroList } from './MicroList';
 import { reducedMotion, useCount } from './motion';
 import { formatAmount, formatWhole, parseNumber, toInput } from './number';
@@ -31,15 +34,26 @@ export function Button({ variant = 'soft', className = '', type = 'button', ...r
 
 type FieldProps = ComponentProps<'input'> & {
   label: ReactNode; hint?: ReactNode; error?: string; suffix?: string;
+  /** Puts the field on a block of this colour, which swells around the sticker that starts the label. */
+  block?: { color: string; sticker: 44 | 64 };
 };
 
-export function Field({ label, hint, error, suffix, id, className = '', ...rest }: FieldProps) {
+export function Field({ label, hint, error, suffix, block, id, className = '', ...rest }: FieldProps) {
   const auto = useId();
   const inputId = id ?? auto;
   const describedBy = [suffix && `${inputId}-suffix`, hint && `${inputId}-hint`, error && `${inputId}-error`]
     .filter(Boolean).join(' ');
   return (
     <div className={`field ${className}`}>
+      {block && (
+        <Goo
+          fill={block.color} k={30} deps={[block.color, block.sticker]}
+          shapes={(w, h) => {
+            const middle = 18 + block.sticker / 2; // The padding of .figure-block, then the sticker.
+            return [roundRect(0, 16, w, h - 16, 32), circle(middle, middle, block.sticker / 2 + 13)];
+          }}
+        />
+      )}
       <label htmlFor={inputId}>{label}</label>
       <div className="field-box">
         <input
@@ -225,12 +239,75 @@ export function Sheet({ title, onClose, onBack, children }: SheetProps) {
 }
 
 const MACROS = [
-  { key: 'protein', name: 'Protein', emoji: '🍗', tone: 'pink' },
-  { key: 'carbs', name: 'Carbs', emoji: '🍞', tone: 'yellow' },
-  { key: 'fat', name: 'Fat', emoji: '🥑', tone: 'lilac' },
+  { key: 'protein', name: 'Protein', emoji: '🍗', tone: 'protein' },
+  { key: 'carbs', name: 'Carbs', emoji: '🍞', tone: 'carbs' },
+  { key: 'fat', name: 'Fat', emoji: '🥑', tone: 'fat' },
 ] as const;
 
-/** Calories plus whichever macros are known. Compact, or a large block led by the food's sticker when given its name. */
+/** A ball for the food that swells with its calories, merged into the block that holds the figure. */
+function FoodBlock({ food, kcal, children }: { food: string; kcal: number; children: ReactNode }) {
+  const shown = useCount(kcal);
+  const r = Math.min(47, 24 + 0.75 * Math.sqrt(Math.max(0, shown)));
+  return (
+    <div className="nutrition-lead">
+      <Goo fill="var(--main)" k={30} deps={[Math.round(r * 4)]} shapes={(w, h) => [roundRect(0, 20, w, h - 20, 36), circle(70, 62, r + 9)]} />
+      <span className="food-ball" aria-hidden="true" style={{ left: 70 - r, top: 62 - r, width: 2 * r, height: 2 * r, fontSize: r * 1.12 }}>
+        <span className="emoji">{foodEmoji(food)}</span>
+      </span>
+      {children}
+      <DayBar kcal={kcal} shown={shown} emoji={foodEmoji(food)} />
+    </div>
+  );
+}
+
+/** Where this food would land in the day. Shown when the day is known. */
+function DayBar({ kcal, shown, emoji }: { kcal: number; shown: number; emoji: string }) {
+  const day = useContext(DayBudget);
+  if (!day) return null;
+  const left = Math.round(day.room - day.before - kcal);
+  const when = day.past ? 'that day' : 'today';
+  const whole = Math.max(day.room, day.before + shown, 1);
+  const from = day.before / whole, to = (day.before + shown) / whole;
+  const r = Math.min(25, 11 + 0.5 * Math.sqrt(Math.max(0, shown)));
+  const END = 11;
+  /** The ball sits in the middle of its part, but never past the ends of the track. */
+  const spot = (w: number) => Math.max(r + 3, Math.min(w - r - 3, END + ((from + to) / 2) * (w - 2 * END)));
+  return (
+    <div className="day-bar">
+      <div className="day-track" aria-hidden="true">
+        {shown > 0 && (
+          <>
+            <Goo
+              className="goo-data" k={16} grid={3} deps={[from, to, r]}
+              shapes={(w, h) => {
+                const at = (share: number) => END + share * (w - 2 * END);
+                return [capsule(END, h / 2, at(from), h / 2, from > 0 ? END : 0), capsule(at(from), h / 2, at(to), h / 2, END), circle(spot(w), h / 2, r)];
+              }}
+              fill={(w) => {
+                const at = END + from * (w - 2 * END);
+                return from > 0 ? melt('to right', [{ color: 'var(--accent)', from: 0, to: at - 4 }, { color: 'var(--text)', from: at + 6, to: w }]) : 'var(--text)';
+              }}
+            />
+            <DayDot spot={spot} r={r - 4} emoji={emoji} />
+          </>
+        )}
+      </div>
+      <p>{left >= 0 ? `Leaves ${formatWhole(left)} kcal ${when}` : `${formatWhole(-left)} kcal over ${day.past ? 'that day’s' : 'today’s'} target`}</p>
+    </div>
+  );
+}
+
+function DayDot({ spot, r, emoji }: { spot(w: number): number; r: number; emoji: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const w = useSize(ref)?.w ?? 0;
+  return (
+    <span ref={ref} className="day-dots">
+      <span className="food-ball" style={{ left: spot(w) - r, top: `calc(50% - ${r}px)`, width: 2 * r, height: 2 * r, fontSize: r * 1.12 }}><span className="emoji">{emoji}</span></span>
+    </span>
+  );
+}
+
+/** Calories plus whichever macros are known. Compact, or a large block led by the food's ball when given its name. */
 export function NutritionLine({ nutrition, food }: { nutrition: Nutrition; food?: string }) {
   const macros = MACROS.flatMap((m) => {
     const grams = nutrition[m.key];
@@ -246,21 +323,25 @@ export function NutritionLine({ nutrition, food }: { nutrition: Nutrition; food?
   return (
     <div className={food === undefined ? 'nutrition' : 'nutrition nutrition-large'}>
       {food === undefined ? kcal : (
-        <div className="nutrition-lead tone-lime"><Sticker emoji={foodEmoji(food)} size="xl" />{kcal}</div>
+        <FoodBlock food={food} kcal={nutrition.kcal}>{kcal}</FoodBlock>
       )}
       {macros.length > 0 && (
-        <dl className="macros">
-          {macros.map(({ key, name, emoji, tone, grams }) => (
-            <div key={key} className={`tone-${tone}`}>
-              <dt><Sticker emoji={emoji} size="sm" />{name}</dt>
-              <dd><Count value={grams} format={formatAmount} /> g</dd>
+        <Fused as="dl" className="macro-trio" cols={macros.map(() => 1)} fills={macros.map((m) => `var(--${m.tone})`)}>
+          {macros.map(({ key, name, emoji, grams }) => (
+            <div key={key}>
+              <dt><Sticker emoji={emoji} />{name}</dt>
+              <dd><strong><Count value={grams} format={formatAmount} /></strong> g</dd>
             </div>
           ))}
-        </dl>
+        </Fused>
       )}
     </div>
   );
 }
+
+/** How much the minus and plus buttons change an amount by. */
+const STEP = 10;
+const toHundredths = (n: number) => Math.round(n * 100) / 100;
 
 /** Calls onChange(0) while the field is empty or not a number, so callers disable saving when amount is 0. */
 export function PortionPicker({ food, amount, onChange }: { food: Food; amount: number; onChange(n: number): void }) {
@@ -285,28 +366,50 @@ export function PortionPicker({ food, amount, onChange }: { food: Food; amount: 
   add(`100 ${food.unit}`, 100);
   add(`Last time, ${toInput(food.lastAmount)} ${food.unit}`, food.lastAmount);
 
+  const id = useId();
   const invalid = text.trim() !== '' && !((parseNumber(text) ?? 0) > 0);
+  const hint = food.serving ? `One serving is ${formatAmount(food.serving)} ${food.unit}` : undefined;
+  const set = (value: number) => { setText(toInput(value)); onChange(value); };
   return (
     <div className="stack" ref={root}>
       <NutritionLine nutrition={scaleNutrition(food.per100, amount)} food={food.name} />
-      <Field
-        label="Amount" suffix={food.unit} inputMode="decimal" value={text}
-        hint={food.serving ? `One serving is ${formatAmount(food.serving)} ${food.unit}` : undefined}
-        error={invalid ? 'Enter an amount above 0' : undefined}
-        onFocus={(e) => e.currentTarget.select()}
-        onChange={(e) => {
-          setText(e.target.value);
-          onChange(parseNumber(e.target.value) ?? 0);
-        }}
-      />
+      <div className="stepper-field">
+        <div className="stepper">
+          <Goo
+            fill="var(--main-pale)" k={34}
+            shapes={(w, h) => [circle(h / 2, h / 2, h / 2 - 1), circle(w - h / 2, h / 2, h / 2 - 1), roundRect(h + 24, 4, w - 2 * h - 48, h - 8, 28), capsule(h / 2, h / 2, w - h / 2, h / 2, 6)]}
+          />
+          <Button className="stepper-btn" aria-label={`${STEP} ${food.unit} less`} disabled={amount <= 1} onClick={() => set(Math.max(1, toHundredths(amount - STEP)))}>
+            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" className="icon"><path d="M5 12h14" /></svg>
+          </Button>
+          <label className="stepper-amount">
+            <span className="sr-only">Amount</span>
+            <input
+              inputMode="decimal" autoComplete="off" value={text} style={{ width: `${Math.max(2, text.length) + 0.5}ch` }}
+              aria-invalid={invalid ? true : undefined}
+              aria-describedby={[`${id}-unit`, hint && `${id}-hint`, invalid && `${id}-error`].filter(Boolean).join(' ')}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => {
+                setText(e.target.value);
+                onChange(parseNumber(e.target.value) ?? 0);
+              }}
+            />
+            <span id={`${id}-unit`}>{food.unit}</span>
+          </label>
+          <Button className="stepper-btn" aria-label={`${STEP} ${food.unit} more`} onClick={() => set(toHundredths(amount + STEP))}>
+            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" className="icon"><path d="M12 5v14M5 12h14" /></svg>
+          </Button>
+        </div>
+        {hint && <p id={`${id}-hint`} className="hint">{hint}</p>}
+        {invalid && <p id={`${id}-error`} className="error-text">Enter an amount above 0</p>}
+      </div>
       <div className="shortcuts" role="group" aria-label="Common amounts">
         {shortcuts.map((s) => (
           <button
             key={s.label} type="button" className="shortcut" aria-pressed={amount === s.value}
             onClick={() => {
-              setText(toInput(s.value));
-              onChange(s.value);
-              play(root.current?.querySelector('.nutrition-lead .emoji'), [
+              set(s.value);
+              play(root.current?.querySelector('.nutrition-lead > .food-ball .emoji'), [
                 {}, { transform: 'scale(1.14) rotate(-5deg)', offset: 0.35 }, {},
               ], 320);
             }}

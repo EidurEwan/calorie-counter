@@ -1,27 +1,32 @@
 :root {
-  /* Flat colour blocks. No shadows anywhere: colour and a 2px line do the work. */
+  /* Grape. Flat colours that melt into each other: see ui/metaballs.ts. No shadows anywhere. */
   --bg: #ffffff;
   --surface: #ffffff;
-  --text: #17211b;
-  --muted: #4c5850;
-  --accent: #12703f;
-  --accent-deep: #0c5230;
+  --text: #1c1633;
+  --muted: #565069;
+  --accent: #4a2ca8;
+  --accent-deep: #371f82;
   --accent-text: #ffffff;
-  --lime: #b9ee7c;
-  --pink: #ffbdb3;
-  --yellow: #ffdb61;
-  --lilac: #d2c2ff;
-  --sky: #aee0ff;
-  --lime-soft: #eaf9d8;
-  --pink-soft: #ffeae6;
-  --yellow-soft: #fff5cf;
-  --lilac-soft: #f0eaff;
-  --sky-soft: #e3f4ff;
-  --edge: #6b776f;
-  --edge-soft: #d9dfda;
-  --well: #f1f4f1;
-  --accent-soft: var(--lime-soft);
-  --notice: var(--yellow-soft);
+  /* Named for what they stand for. Fat is also the calendar's colour, and move is exercise. */
+  --main: #c9b6ff;
+  --protein: #ffb1c8;
+  --carbs: #ffe07a;
+  --fat: #a5e8db;
+  --move: #ffc79e;
+  --main-pale: #e1d7ff;
+  --main-soft: #f0eaff;
+  --protein-soft: #ffeaf0;
+  --carbs-soft: #fff6d6;
+  --fat-soft: #ddf7f1;
+  --move-soft: #fff0e3;
+  /* Nutrients that have a daily maximum. */
+  --limit: #2fb39c;
+  --edge: #726c86;
+  --edge-soft: #dfdbea;
+  --well: #f4f2f9;
+  --track: #e6e3f0;
+  --accent-soft: var(--main-soft);
+  --notice: var(--carbs-soft);
   --notice-text: #4d3f10;
   --error: #a3260f;
   --radius: 20px;
@@ -58,6 +63,12 @@ button { touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 h1:focus, h2:focus { outline: none; }
 
+/* Merged shapes, behind the content of their positioned parent. See ui/Goo.tsx. */
+.goo { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.fused { position: relative; isolation: isolate; }
+.fused-cells { display: grid; column-gap: 10px; margin: 0; }
+.fused-cells > * { min-width: 0; }
+
 /* Emoji and stickers. Line height is loose enough that tall glyphs are never clipped. */
 .emoji { font-family: var(--emoji); font-style: normal; font-weight: 400; line-height: 1.25; letter-spacing: 0; }
 .sticker { display: inline-grid; flex: none; place-items: center; border-radius: 50%; }
@@ -66,11 +77,11 @@ h1:focus, h2:focus { outline: none; }
 .sticker-lg { width: 64px; height: 64px; font-size: 2.25rem; }
 .sticker-xl { width: 104px; height: 104px; font-size: 3.75rem; }
 .tone-white { background: #fff; }
-.tone-lime { background: var(--lime); }
-.tone-pink { background: var(--pink); }
-.tone-yellow { background: var(--yellow); }
-.tone-lilac { background: var(--lilac); }
-.tone-sky { background: var(--sky); }
+.tone-main { background: var(--main); }
+.tone-protein { background: var(--protein); }
+.tone-carbs { background: var(--carbs); }
+.tone-fat { background: var(--fat); }
+.tone-move { background: var(--move); }
 
 /* Read out, not shown. */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -152,9 +163,9 @@ h1:focus, h2:focus { outline: none; }
 .field-row .field input { padding: 0 0.25rem 0 0.75rem; font-size: 1.1875rem; }
 .field-row .field-suffix { padding-right: 0.75rem; }
 /* The colour of the macro being typed. */
-.field-pink .field-box { background: var(--pink-soft); }
-.field-yellow .field-box { background: var(--yellow-soft); }
-.field-lilac .field-box { background: var(--lilac-soft); }
+.field-protein .field-box { background: var(--protein-soft); }
+.field-carbs .field-box { background: var(--carbs-soft); }
+.field-fat .field-box { background: var(--fat-soft); }
 /* The one figure a form is about. */
 .field-lead input[inputmode] { min-height: 68px; font-size: 2.25rem; font-weight: 600; letter-spacing: -0.02em; }
 
@@ -179,7 +190,7 @@ h1:focus, h2:focus { outline: none; }
 .choice-option:has(.sticker) { padding-left: 0.75rem; border-radius: 26px; }
 .choice-option > span:last-child { flex: 1; min-width: 0; }
 .choice-option:has([aria-invalid='true']) { border-color: var(--error); }
-.choice-option:has(input:checked) { background: var(--lime); }
+.choice-option:has(input:checked) { background: var(--main); }
 .choice-option:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 .choice-option input {
   appearance: none;
@@ -226,7 +237,7 @@ h1:focus, h2:focus { outline: none; }
 }
 /* Results come and go while typing. One fixed height keeps the search box still. */
 .sheet:has(.food-search) { height: var(--tallest); }
-.sheet::backdrop, .sheet-leaving::before { background: rgb(23 33 27 / 0.55); }
+.sheet::backdrop, .sheet-leaving::before { background: rgb(28 22 51 / 0.55); }
 .sheet[open] { animation: sheet-in var(--time-enter) var(--ease-out); }
 /* No variables here: older Safari doesn't pass them on to a backdrop. */
 .sheet[open]::backdrop { animation: fade 0.25s ease-out; }
@@ -288,33 +299,57 @@ h1:focus, h2:focus { outline: none; }
   text-align: left;
   cursor: pointer;
 }
-.shortcut[aria-pressed='true'] { border-color: var(--accent); background: var(--lime); }
+.shortcut[aria-pressed='true'] { border-color: var(--accent); background: var(--main); }
 
-/* Calories and macros. Compact by itself, a large sticker block when it is given the food. */
+/* An amount between a minus and a plus. */
+.stepper-field { display: grid; gap: 0.5rem; }
+.stepper { position: relative; isolation: isolate; display: grid; grid-template-columns: 64px minmax(0, 1fr) 64px; align-items: center; height: 64px; }
+.btn.stepper-btn { display: grid; place-items: center; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.stepper-btn .icon { stroke-width: 2.4; }
+.stepper-btn:disabled { opacity: 0.4; }
+.stepper-amount { display: flex; align-items: baseline; justify-content: center; gap: 0.25rem; min-width: 0; height: 56px; font-size: 1.25rem; font-weight: 500; line-height: 56px; cursor: text; }
+.stepper-amount input {
+  min-width: 0;
+  max-width: 100%;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  font-size: 2.5rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.stepper:has(input:focus-visible) { border-radius: 32px; outline: 3px solid var(--accent); outline-offset: 2px; }
+.stepper:has([aria-invalid='true']) { border-radius: 32px; outline: 2px solid var(--error); }
+
+/* Calories and macros. Compact by itself, a large block led by the food's ball when it is given the food. */
 .nutrition { display: grid; gap: 0.5rem; }
 .nutrition-kcal { line-height: 1.2; }
 .nutrition-kcal strong { font-size: 1.75rem; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.macros { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5rem; }
-.macros > div { min-width: 0; padding: 0.5rem 0.75rem; border-radius: 16px; }
-.macros dt { display: flex; align-items: center; gap: 0.375rem; font-size: 0.875rem; }
-.macros .sticker { width: 26px; height: 26px; margin-left: -0.25rem; font-size: 0.875rem; }
-.macros dd { font-size: 1.0625rem; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
-
-.nutrition-lead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1.125rem;
-  padding: 1.125rem;
-  border-radius: var(--radius-lg);
+.macro-trio .fused-cells > div { display: grid; align-content: center; justify-items: center; min-height: 92px; padding: 0.375rem 0; }
+.macro-trio dt { display: flex; align-items: center; gap: 0.3125rem; font-size: 0.9375rem; font-weight: 500; line-height: 1.4; }
+.macro-trio .sticker { width: 25px; height: 25px; font-size: 0.875rem; }
+.macro-trio dd { font-size: 0.875rem; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.macro-trio strong { font-size: 1.625rem; font-weight: 600; letter-spacing: -0.02em; }
+@media (max-width: 350px) {
+  .macro-trio .sticker { width: 20px; height: 20px; font-size: 0.75rem; }
+  .macro-trio dt { font-size: 0.8125rem; }
+  .macro-trio strong { font-size: 1.375rem; }
+  .macro-trio dd { font-size: 0.8125rem; }
 }
-.nutrition-lead .sticker { animation: pop 0.36s 0.08s var(--ease-pop) backwards; }
-.nutrition-lead .nutrition-kcal { font-size: 1.125rem; font-weight: 500; }
-.nutrition-lead strong { display: block; font-size: 3.75rem; line-height: 1; letter-spacing: -0.04em; }
-.nutrition-large .macros > div { padding: 0.75rem; border-radius: 24px; }
-.nutrition-large .macros dt { display: grid; justify-items: start; }
-.nutrition-large .macros .sticker { width: 32px; height: 32px; margin-left: 0; font-size: 1.0625rem; }
-.nutrition-large .macros dd { font-size: 1.25rem; }
+
+.nutrition-lead { position: relative; isolation: isolate; min-height: 124px; padding: 2.125rem 1.25rem 1rem; }
+.nutrition-lead .nutrition-kcal { min-height: 78px; padding-left: 122px; font-size: 1.125rem; font-weight: 500; }
+.nutrition-lead .nutrition-kcal strong { display: block; font-size: 3.625rem; line-height: 1; letter-spacing: -0.04em; }
+.food-ball { position: absolute; display: grid; place-items: center; border-radius: 50%; background: #fff; }
+.day-bar { margin-top: 0.125rem; }
+.day-track { position: relative; isolation: isolate; height: 52px; }
+.day-track::before { content: ''; position: absolute; inset: 15px 0; z-index: -2; border-radius: 11px; background: #fff; }
+.day-dots { position: absolute; inset: 0; }
+.day-bar p { font-size: 0.9375rem; font-weight: 500; line-height: 1.4; }
 
 /* Folded list */
 .disclosure { border-block: 2px solid var(--edge-soft); }

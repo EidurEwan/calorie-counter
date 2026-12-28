@@ -1,14 +1,16 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useRef } from 'react';
 import type { LogEntry } from '../types';
 import { NUTRIENTS, microTotals, type Nutrient } from '../lib/nutrients';
 import { Button, formatAmount, formatNutrient } from '../ui';
 import { Sticker, type Tone } from '../ui/Emoji';
+import { Droplet, Goo, Wave } from '../ui/Goo';
+import { circle, roundRect } from '../ui/metaballs';
 import { step } from '../ui/motion';
 
-const GROUPS: { group: Nutrient['group']; title: string; emoji: string; tone: Tone; hint?: string }[] = [
-  { group: 'vitamin', title: 'Vitamins', emoji: '🍊', tone: 'lime' },
-  { group: 'mineral', title: 'Minerals and fibre', emoji: '🥦', tone: 'sky' },
-  { group: 'limit', title: 'Usually kept below', emoji: '🧂', tone: 'white', hint: 'For these, the figure is a daily maximum rather than something to reach.' },
+const GROUPS: { group: Nutrient['group']; title: string; emoji: string; tone: Tone; color: string; hint?: string }[] = [
+  { group: 'vitamin', title: 'Vitamins', emoji: '🍊', tone: 'main', color: 'var(--main)' },
+  { group: 'mineral', title: 'Minerals and fibre', emoji: '🥦', tone: 'move', color: 'var(--move)' },
+  { group: 'limit', title: 'Usually kept below', emoji: '🧂', tone: 'white', color: 'var(--limit)', hint: 'For these, the figure is a daily maximum rather than something to reach.' },
 ];
 
 export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; heading: string; onClose(): void }) {
@@ -26,6 +28,7 @@ export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; 
   return (
     <main className="page nutrients">
       <div className="nutrients-top">
+        <Wave color="var(--fat)" shape="b" />
         <header className="page-head">
           <h1 ref={title} tabIndex={-1}>Nutrients</h1>
           <Button variant="quiet" onClick={onClose}>Close</Button>
@@ -39,8 +42,10 @@ export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; 
         </p>
       </div>
 
-      {best > 0 && GROUPS.map(({ group, title: name, emoji, tone, hint }, index) => {
-        const members = NUTRIENTS.filter((n) => n.group === group);
+      {best > 0 && GROUPS.map(({ group, title: name, emoji, tone, color, hint }, index) => {
+        // Fullest first.
+        const shareOf = (n: Nutrient) => (totals[n.key]?.amount ?? 0) / n.reference;
+        const members = NUTRIENTS.filter((n) => n.group === group).sort((a, b) => shareOf(b) - shareOf(a));
         const missing = members.filter((n) => !totals[n.key]);
         // Gathered under the list, so the same words are not repeated on every row.
         const partial = new Map<number, string[]>();
@@ -50,22 +55,24 @@ export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; 
         }
         return (
           <section key={group} className={`nutrients-${group} rise`} style={step(index)}>
+            {group === 'limit' && (
+              <Goo fill="var(--fat-soft)" k={40} shapes={(w, h) => [roundRect(-60, 30, w + 120, h - 72, 8), circle(w * 0.21, 74, 72), circle(w * 0.77, 60, 48), circle(w * 0.74, h - 66, 64)]} />
+            )}
             <div className="nutrient-heading"><Sticker emoji={emoji} tone={tone} /><h2>{name}</h2></div>
             {hint && <p className="hint">{hint}</p>}
             {missing.length < members.length && (
               <ul className="nutrient-list">
-                {members.map((n, row) => {
+                {members.map((n) => {
                   const total = totals[n.key];
                   if (!total) return null;
-                  const share = Math.min(1, total.amount / n.reference);
                   return (
-                    <li key={n.key} className="nutrient" style={{ '--row': row } as CSSProperties}>
+                    <li key={n.key} className="nutrient">
                       <p>
                         <span className="nutrient-name">{n.label}{total.known < best && <span aria-hidden="true">*</span>}</span>{' '}
                         <strong className="nutrient-amount">{formatNutrient(total.amount)}</strong>{' '}
                         <span className="nutrient-of">of {formatAmount(n.reference)} {n.unit}</span>
                       </p>
-                      <div className="nutrient-track" aria-hidden="true"><div className="nutrient-fill" style={{ width: `${share * 100}%` }} /></div>
+                      <Droplet share={shareOf(n)} color={color} />
                     </li>
                   );
                 })}
