@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Activity, Goal, Profile, Sex } from '../types';
-import { LOW_TARGET, suggestTarget } from '../lib/calc';
+import { LOW_TARGET, PROTEIN_PER_KG, suggestProtein, suggestTarget } from '../lib/calc';
 import { saveSetup } from '../lib/db';
-import { Button, Choice, Field, focusFirstError, formatWhole, parseNumber, useSave } from '../ui';
+import { Button, Choice, Field, focusFirstError, formatAmount, formatWhole, parseNumber, toInput, useSave } from '../ui';
 
 const activities: { value: Activity; label: string; detail: string }[] = [
   { value: 'sedentary', label: 'Mostly sitting', detail: 'Desk work, driving, little walking' },
@@ -17,6 +17,8 @@ const goals: { value: Goal; label: string; detail: string }[] = [
   { value: 'gain', label: 'Build muscle', detail: 'A little above what you use' },
 ];
 
+export const goalLabel = (goal: Goal) => goals.find((g) => g.value === goal)?.label ?? '';
+
 const explain: Record<Goal, string> = {
   lose: 'This target sits moderately below that, for gradual weight loss.',
   maintain: 'This target matches it, to keep your weight steady.',
@@ -30,13 +32,23 @@ const limits = {
 };
 type NumberKey = keyof typeof limits;
 
-export function Setup({ onDone }: { onDone(): Promise<void> }) {
-  const [sex, setSex] = useState<Sex>();
-  const [activity, setActivity] = useState<Activity>();
-  const [goal, setGoal] = useState<Goal>();
-  const [numbers, setNumbers] = useState<Record<NumberKey, string>>({ age: '', heightCm: '', weightKg: '' });
+interface SetupProps {
+  onDone(): Promise<void>;
+  /** Set when changing details later, rather than on first use. */
+  initial?: Profile; onCancel?(): void; submitLabel?: string;
+}
+
+export function Setup({ onDone, initial, onCancel, submitLabel = 'Start' }: SetupProps) {
+  const [sex, setSex] = useState<Sex | undefined>(initial?.sex);
+  const [activity, setActivity] = useState<Activity | undefined>(initial?.activity);
+  const [goal, setGoal] = useState<Goal | undefined>(initial?.goal);
+  const [numbers, setNumbers] = useState<Record<NumberKey, string>>({
+    age: toInput(initial?.age), heightCm: toInput(initial?.heightCm), weightKg: toInput(initial?.weightKg),
+  });
   const [errors, setErrors] = useState<Partial<Record<NumberKey | 'sex' | 'activity' | 'goal', string>>>({});
   const [profile, setProfile] = useState<Profile>();
+
+  useEffect(() => { if (!profile) window.scrollTo(0, 0); }, [profile]);
 
   const clear = (key: keyof typeof errors) => setErrors((old) => ({ ...old, [key]: undefined }));
   const bind = (key: NumberKey) => ({
@@ -72,13 +84,18 @@ export function Setup({ onDone }: { onDone(): Promise<void> }) {
     setProfile({ sex, age, heightCm, weightKg, activity, goal });
   }
 
-  if (profile) return <TargetStep profile={profile} onBack={() => setProfile(undefined)} onDone={onDone} />;
+  if (profile) {
+    return <TargetStep profile={profile} submitLabel={submitLabel} onBack={() => setProfile(undefined)} onDone={onDone} />;
+  }
 
   return (
     <main className="page setup">
       <header className="setup-intro">
-        <h1>Set your daily calories</h1>
-        <p className="hint">A few details give you a starting target. They stay on this phone.</p>
+        <h1>{initial ? 'Your details' : 'Set your daily targets'}</h1>
+        <p className="hint">
+          {initial ? 'Your calorie and protein targets are worked out again from these.'
+            : 'A few details give you starting targets for calories and protein. They stay on this phone.'}
+        </p>
       </header>
       <form className="stack" onSubmit={submit} noValidate>
         <Choice
@@ -98,16 +115,28 @@ export function Setup({ onDone }: { onDone(): Promise<void> }) {
           legend="Goal" error={errors.goal} value={goal} options={goals}
           onChange={(v) => { setGoal(v); clear('goal'); }}
         />
-        <Button type="submit" variant="primary">See my target</Button>
+        <div className="button-row">
+          {onCancel && <Button onClick={onCancel}>Cancel</Button>}
+          <Button type="submit" variant="primary">See my targets</Button>
+        </div>
       </form>
     </main>
   );
 }
 
-function TargetStep({ profile, onBack, onDone }: { profile: Profile; onBack(): void; onDone(): Promise<void> }) {
+interface TargetStepProps {
+  profile: Profile; submitLabel: string; onBack(): void; onDone(): Promise<void>;
+  /** Values in use now. Without them, the fields start from the calculated ones. */
+  current?: { kcal: number; protein: number };
+}
+
+export function TargetStep({ profile, submitLabel, current, onBack, onDone }: TargetStepProps) {
   const suggestion = suggestTarget(profile);
-  const [text, setText] = useState(String(suggestion.kcal));
+  const suggestedProtein = suggestProtein(profile);
+  const [text, setText] = useState(String(current?.kcal ?? suggestion.kcal));
+  const [proteinText, setProteinText] = useState(String(current?.protein ?? suggestedProtein));
   const [error, setError] = useState<string>();
+  const [proteinError, setProteinError] = useState<string>();
   const heading = useRef<HTMLHeadingElement>(null);
   const save = useSave();
   const kcal = parseNumber(text);
@@ -120,13 +149,17 @@ function TargetStep({ profile, onBack, onDone }: { profile: Profile; onBack(): v
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const rounded = kcal === undefined ? 0 : Math.round(kcal);
-    if (rounded < 1 || rounded > 10000) {
-      setError('Enter a target from 1 to 10,000 kcal');
+    const protein = parseNumber(proteinText);
+    const badKcal = rounded < 1 || rounded > 10000;
+    const badProtein = protein === undefined || protein < 1 || protein > 500;
+    if (badKcal) setError('Enter a target from 1 to 10,000 kcal');
+    if (badProtein) setProteinError('Enter a goal from 1 to 500 g');
+    if (badKcal || badProtein) {
       focusFirstError(e.currentTarget);
       return;
     }
     void save.run(async () => {
-      await saveSetup(profile, rounded);
+      await saveSetup(profile, rounded, Math.round(protein));
       await onDone();
     });
   }
@@ -134,7 +167,7 @@ function TargetStep({ profile, onBack, onDone }: { profile: Profile; onBack(): v
   return (
     <main className="page setup">
       <header className="setup-intro">
-        <h1 ref={heading} tabIndex={-1}>Your daily target</h1>
+        <h1 ref={heading} tabIndex={-1}>Your daily targets</h1>
         <p>
           You use about {formatWhole(suggestion.maintenance)} kcal on a normal day without workouts.{' '}
           {explain[profile.goal]}
@@ -142,7 +175,7 @@ function TargetStep({ profile, onBack, onDone }: { profile: Profile; onBack(): v
       </header>
       <form className="stack" onSubmit={submit} noValidate>
         <Field
-          label="Daily target" suffix="kcal" inputMode="numeric" value={text} error={error}
+          label="Calories" suffix="kcal" inputMode="numeric" value={text} error={error}
           hint={`Suggested: ${formatWhole(suggestion.kcal)} kcal. Change it if you already have a target.`}
           onChange={(e) => { setText(e.target.value); setError(undefined); }}
         />
@@ -154,11 +187,19 @@ function TargetStep({ profile, onBack, onDone }: { profile: Profile; onBack(): v
             </p>
           )}
         </div>
-        <p className="hint">This is an estimate from a standard formula. Real needs vary from person to person.</p>
+        <Field
+          label="Protein" suffix="g" inputMode="numeric" value={proteinText} error={proteinError}
+          hint={`Suggested: ${formatWhole(suggestedProtein)} g, based on ${formatAmount(PROTEIN_PER_KG[profile.goal])} g per kg of body weight${profile.weightKg > 25 * (profile.heightCm / 100) ** 2 ? ', adjusted for your height' : ''}.`}
+          onChange={(e) => { setProteinText(e.target.value); setProteinError(undefined); }}
+        />
+        <p className="hint">
+          These are estimates from standard formulas, and real needs vary. If you have kidney disease or are pregnant,
+          ask your doctor what suits you.
+        </p>
         {save.error && <p className="error-text" role="alert">{save.error}</p>}
         <div className="button-row">
           <Button onClick={onBack} disabled={save.busy}>Back</Button>
-          <Button type="submit" variant="primary" disabled={save.busy}>{save.busy ? 'Saving' : 'Start'}</Button>
+          <Button type="submit" variant="primary" disabled={save.busy}>{save.busy ? 'Saving' : submitLabel}</Button>
         </div>
       </form>
     </main>

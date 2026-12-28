@@ -49,6 +49,6 @@ export function App() {
         />
       );
     case 'ready':
-      return <Today profile={state.profile} targets={state.targets} />;
+      return <Today profile={state.profile} targets={state.targets} onChanged={load} />;
   }
 }

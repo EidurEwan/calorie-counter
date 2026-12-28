@@ -36,6 +36,17 @@ describe('setup', () => {
   });
 });
 
+it('keeps the protein goal of earlier days when the profile changes', async () => {
+  const profile: Profile = { sex: 'male', age: 30, heightCm: 180, weightKg: 80, activity: 'light', goal: 'gain' };
+  await db.saveSetup(profile, 2400); // Saved before protein goals existed.
+  vi.setSystemTime(new Date(2026, 4, 12, 12));
+  await db.saveSetup({ ...profile, weightKg: 60 }, 2000, 110);
+  expect(await db.getTargets()).toEqual([
+    { startDate: '2026-05-10', kcal: 2400, protein: 145 },
+    { startDate: '2026-05-12', kcal: 2000, protein: 110 },
+  ]);
+});
+
 describe('foods', () => {
   it('finds a food by barcode', async () => {
     const saved = await db.addFood(oats);

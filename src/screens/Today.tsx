@@ -1,19 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LogEntry, Profile, Target } from '../types';
-import { addDays, average, localDate, summarize, targetFor } from '../lib/calc';
+import { addDays, average, localDate, macroTotals, proteinFor, summarize, targetFor } from '../lib/calc';
 import { entriesBetween, updateEntry } from '../lib/db';
 import { ScanFlow } from '../scan/ScanFlow';
 import { Button, formatAmount, formatWhole } from '../ui';
 import { AddSheet } from './AddSheet';
+import { Calendar } from './Calendar';
 import { Dial } from './Dial';
 import { EditSheet } from './EditSheet';
+import { Macros } from './Macros';
+import { NavBar } from './NavBar';
+import { Settings } from './Settings';
 
 const AVERAGE_DAYS = 7;
 const TOAST_MS = 10_000;
 
 interface Day { date: string; entries: LogEntry[]; weekAverage?: number }
 interface Toast { message: string; action?: { label: string; run(): void } }
-type Open = { name: 'scan' | 'add' } | { name: 'edit'; entry: LogEntry };
+type Open = { name: 'scan' | 'add' | 'calendar' | 'settings' } | { name: 'edit'; entry: LogEntry };
 
 /** Average of the finished days before `date` that have food logged. Today would drag it down. */
 function weekAverage(entries: LogEntry[], date: string): number | undefined {
@@ -46,16 +50,22 @@ function useToday(onReturn: () => void): string {
   return date;
 }
 
-export function Today({ profile, targets }: { profile: Profile; targets: Target[] }) {
+interface TodayProps { profile: Profile; targets: Target[]; onChanged(): Promise<void> }
+
+/** The day view: today, or an earlier day opened from the calendar. */
+export function Today({ profile, targets, onChanged }: TodayProps) {
   const [version, setVersion] = useState(0);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
-  const date = useToday(refresh);
+  const today = useToday(refresh);
+  const [viewed, setViewed] = useState<string>();
+  const date = viewed ?? today;
+  const past = date < today;
   const [day, setDay] = useState<Day>();
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<Open>();
   const [toast, setToast] = useState<Toast>();
   const undoing = useRef(false);
-  const showAverage = profile.goal === 'maintain';
+  const showAverage = profile.goal === 'maintain' && !past;
 
   useEffect(() => {
     let current = true;
@@ -98,9 +108,50 @@ export function Today({ profile, targets }: { profile: Profile; targets: Target[
     }
   }
 
+  /** Now, or the same time of day on the day being viewed. */
+  function at(): Date {
+    const now = new Date();
+    if (!past) return now;
+    const [y = 0, m = 1, d = 1] = date.split('-').map(Number);
+    return new Date(y, m - 1, d, now.getHours(), now.getMinutes());
+  }
+
+  const show = (day: string) => {
+    setViewed(day === today ? undefined : day);
+    setToast(undefined);
+    finish();
+    window.scrollTo(0, 0);
+  };
+
+  const inCalendar = open?.name === 'calendar';
+  const nav = (
+    <NavBar
+      // An earlier day is reached through the calendar, so that tab stays lit.
+      current={inCalendar || past ? 'calendar' : 'today'}
+      onToday={() => show(today)}
+      onCalendar={() => { setToast(undefined); setOpen({ name: 'calendar' }); }}
+      onAdd={() => {
+        if (inCalendar) show(today); // The month has no single day selected, so add to today.
+        setOpen({ name: 'add' });
+      }}
+    />
+  );
+
+  if (inCalendar) {
+    return (
+      <>
+        <Calendar profile={profile} targets={targets} today={today} start={date} onOpen={show} />
+        {nav}
+      </>
+    );
+  }
+  if (open?.name === 'settings') {
+    return <Settings profile={profile} targets={targets} onChanged={onChanged} onClose={finish} />;
+  }
   if (open?.name === 'scan') {
     return (
       <ScanFlow
+        at={at}
         onCancel={finish}
         onDone={(logged) => {
           finish();
@@ -118,8 +169,10 @@ export function Today({ profile, targets }: { profile: Profile; targets: Target[
   return (
     <>
       <main className="page today">
-        <h1>{heading}</h1>
-
+        <header className="page-head">
+          <h1>{heading}</h1>
+          <Button className="icon-btn" aria-label="Settings" onClick={() => setOpen({ name: 'settings' })}><SettingsIcon /></Button>
+        </header>
         {failed && (
           <div role="alert" className="notice">
             <p>{shown ? 'The latest changes couldn’t be loaded.' : 'Today’s log couldn’t be loaded.'}</p>
@@ -127,7 +180,7 @@ export function Today({ profile, targets }: { profile: Profile; targets: Target[
           </div>
         )}
 
-        {(shown || !failed) && <Dial summary={summary} />}
+        {(shown || !failed) && <Dial summary={summary} past={past} />}
 
         {summary && (
           <dl className="figures">
@@ -143,6 +196,8 @@ export function Today({ profile, targets }: { profile: Profile; targets: Target[
           </dl>
         )}
 
+        {shown && <Macros totals={macroTotals(shown.entries)} proteinGoal={proteinFor(targets, date, profile)} />}
+
         {shown && showAverage && (
           <p className="average">
             {shown.weekAverage === undefined
@@ -153,9 +208,9 @@ export function Today({ profile, targets }: { profile: Profile; targets: Target[
 
         {shown && (
           <section className="timeline-section">
-            <h2>Logged today</h2>
+            <h2>{past ? 'Logged this day' : 'Logged today'}</h2>
             {shown.entries.length === 0 ? (
-              <p className="hint">Nothing yet. Scan a barcode, or add a food or exercise.</p>
+              <p className="hint">{past ? 'Nothing logged. Anything you add now goes on this day.' : 'Nothing yet. Tap + to add food or exercise.'}</p>
             ) : (
               <ol className="timeline">
                 {shown.entries.map((entry) => (
@@ -167,12 +222,7 @@ export function Today({ profile, targets }: { profile: Profile; targets: Target[
         )}
       </main>
 
-      <nav className="action-bar" aria-label="Log food and exercise">
-        <div>
-          <Button variant="primary" onClick={() => setOpen({ name: 'scan' })}>Scan</Button>
-          <Button onClick={() => setOpen({ name: 'add' })}>Add</Button>
-        </div>
-      </nav>
+      {nav}
 
       <div className="toast" role="status">
         {toast && (
@@ -183,7 +233,12 @@ export function Today({ profile, targets }: { profile: Profile; targets: Target[
         )}
       </div>
 
-      {open?.name === 'add' && <AddSheet onClose={finish} onLogged={finish} />}
+      {open?.name === 'add' && (
+        <AddSheet
+          title={past ? `Add to ${heading}` : 'Add'} at={at} onScan={() => setOpen({ name: 'scan' })}
+          onClose={finish} onLogged={finish}
+        />
+      )}
       {open?.name === 'edit' && (
         <EditSheet
           entry={open.entry} onClose={close} onSaved={finish}
@@ -209,5 +264,13 @@ function EntryRow({ entry, onOpen }: { entry: LogEntry; onOpen(): void }) {
       </span>{' '}
       <span className="entry-kcal">{formatWhole(entry.kcal)} kcal</span>
     </button>
+  );
+}
+
+function SettingsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" className="icon">
+      <path d="M4 8h9M18.5 8H20M4 16h1.5M11 16h9" /><circle cx="15.75" cy="8" r="2.75" /><circle cx="8.25" cy="16" r="2.75" />
+    </svg>
   );
 }

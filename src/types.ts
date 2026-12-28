@@ -19,7 +19,8 @@ export type NewFood = Omit<Food, 'id' | 'updatedAt' | 'lastAmount'>;
 interface EntryBase { id: string; /** Local day, YYYY-MM-DD. */ date: string; /** Epoch ms. */ at: number; name: string; /** Eaten, or burned for exercise. Always >= 0. */ kcal: number }
 /** nutrition is a snapshot for the logged amount, so editing a Food never alters history. */
 export interface FoodEntry extends EntryBase { kind: 'food'; foodId: string; amount: number; unit: Unit; nutrition: Nutrition }
-export interface QuickEntry extends EntryBase { kind: 'quick' }
+/** nutrition holds whichever macros were typed in, if any. */
+export interface QuickEntry extends EntryBase { kind: 'quick'; nutrition?: Nutrition }
 export interface ExerciseEntry extends EntryBase { kind: 'exercise' }
 export type LogEntry = FoodEntry | QuickEntry | ExerciseEntry;
 export type NewLogEntry = Omit<FoodEntry, 'id'> | Omit<QuickEntry, 'id'> | Omit<ExerciseEntry, 'id'>;
@@ -28,5 +29,11 @@ export type Activity = 'sedentary' | 'light' | 'moderate' | 'active';
 export type Sex = 'female' | 'male';
 export interface Profile { sex: Sex; age: number; heightCm: number; weightKg: number; activity: Activity; goal: Goal }
 /** Applies from startDate until the next target. */
-export interface Target { startDate: string; kcal: number }
+export interface Target {
+  startDate: string; kcal: number;
+  /** Grams a day. Missing on targets saved before protein goals existed. */
+  protein?: number;
+}
 export interface DaySummary { target: number; eaten: number; burned: number; remaining: number }
+/** Grams from everything eaten. `incomplete` counts entries with at least one macro unknown. */
+export interface MacroTotals { protein: number; carbs: number; fat: number; incomplete: number }

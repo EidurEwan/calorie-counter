@@ -1,4 +1,4 @@
-import type { Activity, DaySummary, Goal, LogEntry, Nutrition, Profile, Target } from '../types';
+import type { Activity, DaySummary, Goal, LogEntry, MacroTotals, Nutrition, Profile, Target } from '../types';
 
 /** Below this a target deserves a gentle warning (never a block). */
 export const LOW_TARGET = 1200;
@@ -13,6 +13,9 @@ const EXERCISE_CREDIT = 0.5;
 const ACTIVITY_FACTOR: Record<Activity, number> = { sedentary: 1.2, light: 1.35, moderate: 1.5, active: 1.7 };
 
 const GOAL_FACTOR: Record<Goal, number> = { lose: 0.8, maintain: 1, gain: 1.1 };
+
+/** Grams per kg, within the 1.4 to 2.0 range commonly advised for active adults; higher when losing or building. */
+export const PROTEIN_PER_KG: Record<Goal, number> = { lose: 1.8, maintain: 1.4, gain: 1.8 };
 
 /** Local calendar day as YYYY-MM-DD. */
 export function localDate(d: Date = new Date()): string {
@@ -37,6 +40,15 @@ export function suggestTarget(p: Profile): { bmr: number; maintenance: number; k
   };
 }
 
+/**
+ * Daily protein in grams, to the nearest 5. Weight above a BMI of 25 is not counted,
+ * because protein needs follow lean mass more than total weight.
+ */
+export function suggestProtein(p: Profile): number {
+  const cap = 25 * (p.heightCm / 100) ** 2;
+  return Math.round((Math.min(p.weightKg, cap) * PROTEIN_PER_KG[p.goal]) / 5) * 5;
+}
+
 /** Not rounded: round for display only, so day totals do not accumulate rounding errors. */
 export function scaleNutrition(per100: Nutrition, amount: number): Nutrition {
   const scaled: Nutrition = { kcal: (per100.kcal * amount) / 100 };
@@ -49,13 +61,22 @@ export function scaleNutrition(per100: Nutrition, amount: number): Nutrition {
 
 /** The latest target starting on or before `date`; days before the first target use the earliest one. */
 export function targetFor(targets: Target[], date: string): number | undefined {
+  return targetOn(targets, date)?.kcal;
+}
+
+/** The protein goal for a day. Older targets without one use the calculated amount. */
+export function proteinFor(targets: Target[], date: string, profile: Profile): number {
+  return targetOn(targets, date)?.protein ?? suggestProtein(profile);
+}
+
+function targetOn(targets: Target[], date: string): Target | undefined {
   let current: Target | undefined;
   let earliest: Target | undefined;
   for (const t of targets) {
     if (!earliest || t.startDate < earliest.startDate) earliest = t;
     if (t.startDate <= date && (!current || t.startDate > current.startDate)) current = t;
   }
-  return (current ?? earliest)?.kcal;
+  return current ?? earliest;
 }
 
 export function summarize(entries: LogEntry[], target: number): DaySummary {
@@ -66,6 +87,19 @@ export function summarize(entries: LogEntry[], target: number): DaySummary {
     else eaten += e.kcal;
   }
   return { target, eaten, burned, remaining: target - eaten + EXERCISE_CREDIT * burned };
+}
+
+export function macroTotals(entries: LogEntry[]): MacroTotals {
+  const totals: MacroTotals = { protein: 0, carbs: 0, fat: 0, incomplete: 0 };
+  for (const e of entries) {
+    if (e.kind === 'exercise') continue;
+    const { protein, carbs, fat } = e.nutrition ?? {};
+    totals.protein += protein ?? 0;
+    totals.carbs += carbs ?? 0;
+    totals.fat += fat ?? 0;
+    if (protein === undefined || carbs === undefined || fat === undefined) totals.incomplete++;
+  }
+  return totals;
 }
 
 export function average(dayTotals: number[]): number | undefined {

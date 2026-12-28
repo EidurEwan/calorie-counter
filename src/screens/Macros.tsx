@@ -1,0 +1,27 @@
+import type { MacroTotals } from '../types';
+import { formatWhole } from '../ui';
+
+/** Protein against its goal, with carbs and fat as plain totals. */
+export function Macros({ totals, proteinGoal }: { totals: MacroTotals; proteinGoal: number }) {
+  const { protein, carbs, fat, incomplete } = totals;
+  const share = proteinGoal > 0 ? Math.min(1, protein / proteinGoal) : 1;
+  return (
+    <section className="macro-panel" aria-label="Protein, carbs and fat">
+      <div className="macro-protein">
+        <p><span>Protein</span> <span className="macro-value"><strong>{formatWhole(protein)}</strong> of {formatWhole(proteinGoal)} g</span></p>
+        <div className="macro-track" aria-hidden="true">
+          {share > 0 && <div className="macro-fill" style={{ width: `${share * 100}%` }} />}
+        </div>
+      </div>
+      <dl className="macro-rest">
+        <div><dt>Carbs</dt><dd>{formatWhole(carbs)} g</dd></div>
+        <div><dt>Fat</dt><dd>{formatWhole(fat)} g</dd></div>
+      </dl>
+      {incomplete > 0 && (
+        <p className="hint">
+          {incomplete === 1 ? '1 entry is' : `${incomplete} entries are`} missing some of these, so the real totals may be higher.
+        </p>
+      )}
+    </section>
+  );
+}

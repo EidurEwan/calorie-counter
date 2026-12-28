@@ -44,7 +44,13 @@ async function ensureSaved(food: Food): Promise<Food> {
   return addFood(draft);
 }
 
-export function ScanFlow({ onDone, onCancel }: { onDone(logged: number): void; onCancel(): void }) {
+interface ScanFlowProps {
+  onDone(logged: number): void; onCancel(): void;
+  /** When the food was eaten. Defaults to now. */
+  at?(): Date;
+}
+
+export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
   const [step, setStep] = useState<Step>({ kind: 'scan' });
   const [items, setItems] = useState<Item[]>([]);
   const [error, setError] = useState<string>();
@@ -131,7 +137,7 @@ export function ScanFlow({ onDone, onCancel }: { onDone(logged: number): void; o
       const saved = await ensureSaved(food);
       if (next === 'log' && items.length === 0) {
         setStep({ kind: 'portion', food: saved, amount }); // a retry must not store the food twice
-        await logFoods([{ food: saved, amount }]);
+        await logFoods([{ food: saved, amount }], at?.());
         onDone(1);
         return;
       }
@@ -144,7 +150,7 @@ export function ScanFlow({ onDone, onCancel }: { onDone(logged: number): void; o
 
   function logGroup() {
     return save(async () => {
-      await logFoods(items.map((i) => ({ food: i.food, amount: parseAmount(i.text) })));
+      await logFoods(items.map((i) => ({ food: i.food, amount: parseAmount(i.text) })), at?.());
       onDone(items.length);
     });
   }

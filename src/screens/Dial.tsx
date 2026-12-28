@@ -2,7 +2,7 @@ import type { DaySummary } from '../types';
 import { formatWhole } from '../ui';
 
 /** Raised dial: calories left in the middle, the share already eaten in the recessed track. */
-export function Dial({ summary }: { summary: DaySummary | undefined }) {
+export function Dial({ summary, past = false }: { summary: DaySummary | undefined; past?: boolean }) {
   const remaining = Math.round(summary?.remaining ?? 0);
   const available = summary ? summary.remaining + summary.eaten : 0;
   const share = summary && summary.eaten > 0 ? Math.min(1, available > 0 ? summary.eaten / available : 1) : 0;
@@ -18,7 +18,7 @@ export function Dial({ summary }: { summary: DaySummary | undefined }) {
         {summary && (
           <p className="dial-reading">
             <span className="dial-number">{formatWhole(Math.abs(remaining))}</span>{' '}
-            <span className="dial-label">{remaining < 0 ? 'kcal over target' : 'kcal left'}</span>
+            <span className="dial-label">{remaining < 0 ? 'kcal over target' : past ? 'kcal under target' : 'kcal left'}</span>
           </p>
         )}
       </div>

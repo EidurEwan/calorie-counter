@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb';
 import type { Food, FoodEntry, LogEntry, NewFood, NewLogEntry, Profile, Target } from '../types';
-import { localDate, scaleNutrition } from './calc';
+import { localDate, scaleNutrition, suggestProtein } from './calc';
 
 interface Schema extends DBSchema {
   profile: { key: string; value: Profile };
@@ -102,10 +102,18 @@ export function getTargets(): Promise<Target[]> {
   return transact(['targets'], 'readonly', (tx) => tx.objectStore('targets').getAll());
 }
 
-export function saveSetup(p: Profile, kcal: number): Promise<void> {
+/** Starts a new target today; earlier days keep theirs. */
+export function saveSetup(p: Profile, kcal: number, protein?: number): Promise<void> {
   return transact(['profile', 'targets'], 'readwrite', async (tx) => {
+    const old = await tx.objectStore('profile').get(PROFILE_KEY);
+    if (old && protein !== undefined) {
+      // Targets from before protein goals follow the profile, so fix them before it changes.
+      for (const t of await tx.objectStore('targets').getAll()) {
+        if (t.protein === undefined) await tx.objectStore('targets').put({ ...t, protein: suggestProtein(old) });
+      }
+    }
     await tx.objectStore('profile').put(p, PROFILE_KEY);
-    await tx.objectStore('targets').put({ startDate: localDate(), kcal });
+    await tx.objectStore('targets').put({ startDate: localDate(), kcal, ...(protein !== undefined && { protein }) });
   });
 }
 
@@ -214,4 +222,35 @@ export async function entriesBetween(from: string, to: string): Promise<LogEntry
     tx.objectStore('entries').index('date').getAll(IDBKeyRange.bound(from, to)),
   );
   return entries.sort((a, b) => (a.date === b.date ? a.at - b.at : a.date < b.date ? -1 : 1));
+}
+
+/** The first day with anything logged. */
+export function firstEntryDate(): Promise<string | undefined> {
+  return transact(['entries'], 'readonly', async (tx) =>
+    (await tx.objectStore('entries').index('date').openKeyCursor())?.key,
+  );
+}
+
+export interface Snapshot { profile: Profile; targets: Target[]; foods: Food[]; entries: LogEntry[] }
+
+/** Everything stored, read in one transaction so the parts belong together. */
+export function readAll(): Promise<Snapshot | undefined> {
+  return transact(['profile', 'targets', 'foods', 'entries'], 'readonly', async (tx) => {
+    const profile = await tx.objectStore('profile').get(PROFILE_KEY);
+    const targets = await tx.objectStore('targets').getAll();
+    const foods = await tx.objectStore('foods').getAll();
+    const entries = await tx.objectStore('entries').getAll();
+    return profile && { profile, targets, foods, entries };
+  });
+}
+
+/** Swaps everything stored for the snapshot. If any part fails, nothing changes. */
+export function replaceAll(s: Snapshot): Promise<void> {
+  return transact(['profile', 'targets', 'foods', 'entries'], 'readwrite', async (tx) => {
+    for (const store of ['profile', 'targets', 'foods', 'entries'] as const) await tx.objectStore(store).clear();
+    await tx.objectStore('profile').put(s.profile, PROFILE_KEY);
+    for (const t of s.targets) await tx.objectStore('targets').add(t);
+    for (const f of s.foods) await tx.objectStore('foods').add(f);
+    for (const e of s.entries) await tx.objectStore('entries').add(e);
+  });
 }
