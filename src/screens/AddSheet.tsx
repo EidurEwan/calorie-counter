@@ -1,0 +1,108 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { Food } from '../types';
+import { localDate } from '../lib/calc';
+import { addEntry, addFood, logFood, recentFoods } from '../lib/db';
+import { Button, FoodForm, PortionPicker, Sheet, formatAmount, formatWhole, useSave } from '../ui';
+import { CaloriesForm } from './CaloriesForm';
+
+type View = { name: 'menu' | 'quick' | 'custom' | 'exercise' } | { name: 'portion'; food: Food };
+
+const titles = { menu: 'Add', quick: 'Quick add', custom: 'New food', exercise: 'Add exercise' };
+
+export function AddSheet({ onClose, onLogged }: { onClose(): void; onLogged(): void }) {
+  const [view, setView] = useState<View>({ name: 'menu' });
+  const [foods, setFoods] = useState<Food[] | 'loading' | 'failed'>('loading');
+
+  const load = useCallback(() => {
+    setFoods('loading');
+    recentFoods(20).then(setFoods, (e: unknown) => {
+      console.error(e);
+      setFoods('failed');
+    });
+  }, []);
+  useEffect(load, [load]);
+
+  const logCalories = (kind: 'quick' | 'exercise') => async (value: { name: string; kcal: number }) => {
+    const now = new Date();
+    await addEntry({ kind, ...value, date: localDate(now), at: now.getTime() });
+    onLogged();
+  };
+
+  return (
+    <Sheet
+      title={view.name === 'portion' ? view.food.name : titles[view.name]}
+      onClose={onClose}
+      onBack={view.name === 'menu' ? undefined : () => { setView({ name: 'menu' }); load(); }}
+    >
+      {view.name === 'menu' && (
+        <div className="stack">
+          <div className="add-actions">
+            <Button onClick={() => setView({ name: 'quick' })}>Quick add</Button>
+            <Button onClick={() => setView({ name: 'custom' })}>New food</Button>
+            <Button onClick={() => setView({ name: 'exercise' })}>Exercise</Button>
+          </div>
+          <section className="recent">
+            <h3>Recent foods</h3>
+            {foods === 'loading' && <p className="hint" aria-busy="true">Loading</p>}
+            {foods === 'failed' && (
+              <div role="alert">
+                <p>Your foods couldn’t be loaded.</p>
+                <Button variant="quiet" onClick={load}>Try again</Button>
+              </div>
+            )}
+            {Array.isArray(foods) && foods.length === 0 && (
+              <p className="hint">Foods you scan or create appear here, ready to log again.</p>
+            )}
+            {Array.isArray(foods) && foods.length > 0 && (
+              <ul>
+                {foods.map((food) => (
+                  <li key={food.id}>
+                    <button type="button" className="recent-food" onClick={() => setView({ name: 'portion', food })}>
+                      <span>
+                        {food.name}
+                        {food.brand && <span className="entry-detail">{food.brand}</span>}
+                      </span>
+                      <span className="hint">{formatWhole(food.per100.kcal)} kcal per 100 {food.unit}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      )}
+      {view.name === 'quick' && <CaloriesForm kind="quick" submitLabel="Log it" onSubmit={logCalories('quick')} />}
+      {view.name === 'exercise' && (
+        <CaloriesForm kind="exercise" submitLabel="Add exercise" onSubmit={logCalories('exercise')} />
+      )}
+      {view.name === 'custom' && (
+        <FoodForm
+          submitLabel="Save and choose amount"
+          onSubmit={async (f) => { setView({ name: 'portion', food: await addFood(f) }); }}
+        />
+      )}
+      {view.name === 'portion' && <LogPortion food={view.food} onLogged={onLogged} />}
+    </Sheet>
+  );
+}
+
+function LogPortion({ food, onLogged }: { food: Food; onLogged(): void }) {
+  const [amount, setAmount] = useState(food.lastAmount ?? food.serving ?? 100);
+  const save = useSave();
+  return (
+    <form
+      className="stack" noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (amount > 0) void save.run(async () => { await logFood(food, amount); onLogged(); });
+      }}
+    >
+      {food.brand && <p className="hint">{food.brand}</p>}
+      <PortionPicker food={food} amount={amount} onChange={setAmount} />
+      {save.error && <p className="error-text" role="alert">{save.error}</p>}
+      <Button type="submit" variant="primary" disabled={save.busy || !(amount > 0)}>
+        {save.busy ? 'Saving' : amount > 0 ? `Log ${formatAmount(amount)} ${food.unit}` : 'Log it'}
+      </Button>
+    </form>
+  );
+}

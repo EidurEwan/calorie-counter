@@ -1,0 +1,46 @@
+.scan-screen {
+  position: fixed; inset: 0; z-index: 50; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain; background: var(--bg); color: var(--text);
+}
+.scan-inner {
+  display: flex; flex-direction: column; gap: 16px; box-sizing: border-box;
+  max-width: 480px; min-height: 100%; margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 20px)
+    calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 20px);
+}
+.scan-inner p { margin: 0; }
+.scan-top { display: flex; justify-content: flex-end; }
+.scan-title { margin: 0; font-size: 1.5rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.scan-title:focus { outline: none; }
+.scan-subtitle { margin: 0; font-size: 1.125rem; font-weight: 600; }
+.scan-muted { color: var(--muted); font-size: 0.875rem; }
+
+.scan-view {
+  position: relative; height: 46vh; height: 46svh; min-height: 220px; overflow: hidden;
+  border-radius: var(--radius); background: #1d2420; box-shadow: var(--pressed);
+}
+.scan-view[hidden] { display: none; }
+.scan-video { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* Slightly inside the decoded area; see cropRect() in camera.ts. */
+.scan-guide {
+  position: absolute; inset: 29% 8%; border: 3px solid #fff; border-radius: 16px;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.35); pointer-events: none;
+}
+.scan-hint { min-height: 3em; text-align: center; }
+.scan-notice {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+  padding: 20px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--raised);
+}
+.scan-note, .scan-error { padding: 12px 16px; border-left: 4px solid var(--muted); border-radius: 8px; background: var(--surface); }
+.scan-error { border-left-color: var(--text); font-weight: 500; }
+
+.scan-form { display: flex; flex-direction: column; gap: 20px; }
+.scan-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+
+.scan-list { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.scan-item { padding: 16px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--raised); }
+.scan-item-head, .scan-total { display: flex; justify-content: space-between; gap: 12px; font-weight: 500; }
+.scan-item-head > :first-child { overflow-wrap: anywhere; }
+.scan-kcal { white-space: nowrap; }
+.scan-item-edit { display: flex; align-items: flex-end; gap: 12px; margin-top: 12px; }
+.scan-item-edit > :first-child { flex: 1; min-width: 0; }
