@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Food, FoodEntry, LogEntry, Nutrition } from '../types';
 import { scaleNutrition } from '../lib/calc';
+import { entryEmoji } from '../lib/emoji';
 import { deleteEntry, updateEntry } from '../lib/db';
 import { Button, PortionPicker, Sheet, useSave } from '../ui';
 import { CaloriesForm } from './CaloriesForm';
@@ -16,7 +17,7 @@ export function EditSheet({ entry, onClose, onSaved, onDeleted }: Props) {
           <FoodAmount entry={entry} onSaved={onSaved} />
         ) : (
           <CaloriesForm
-            kind={entry.kind} initial={entry} submitLabel="Save changes"
+            kind={entry.kind} initial={entry} emoji={entryEmoji(entry)} submitLabel="Save changes"
             onSubmit={async (value) => { await updateEntry({ ...entry, ...value }); onSaved(); }}
           />
         )}

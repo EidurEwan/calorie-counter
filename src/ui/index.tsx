@@ -4,6 +4,8 @@ import {
 } from 'react';
 import type { Food, NewFood, Nutrition, Unit } from '../types';
 import { nutritionWarning, scaleNutrition } from '../lib/calc';
+import { foodEmoji } from '../lib/emoji';
+import { Emoji, Sticker } from './Emoji';
 import { MicroList } from './MicroList';
 import { formatAmount, formatWhole, parseNumber, toInput } from './number';
 
@@ -45,7 +47,7 @@ export function Field({ label, hint, error, suffix, id, className = '', ...rest 
 
 interface ChoiceProps<T extends string> {
   legend: string; hint?: ReactNode; error?: string;
-  options: { value: T; label: string; detail?: string }[];
+  options: { value: T; label: string; detail?: string; emoji?: string }[];
   value: T | undefined; onChange(value: T): void;
   /** Side by side instead of stacked. */
   inline?: boolean;
@@ -67,6 +69,7 @@ export function Choice<T extends string>({ legend, hint, error, options, value, 
               aria-invalid={error ? true : undefined}
               onChange={() => onChange(o.value)}
             />
+            {o.emoji && <Sticker emoji={o.emoji} />}
             <span>
               {o.label}
               {o.detail && <span className="choice-detail">{o.detail}</span>}
@@ -145,17 +148,31 @@ export function Sheet({ title, onClose, onBack, children }: SheetProps) {
   );
 }
 
-/** Calories plus whichever macros are known. */
-export function NutritionLine({ nutrition }: { nutrition: Nutrition }) {
-  const macros = ([['Protein', nutrition.protein], ['Carbs', nutrition.carbs], ['Fat', nutrition.fat]] as const)
-    .filter((m): m is readonly [typeof m[0], number] => m[1] !== undefined);
+const MACROS = [
+  { key: 'protein', name: 'Protein', emoji: '🍗', tone: 'pink' },
+  { key: 'carbs', name: 'Carbs', emoji: '🍞', tone: 'yellow' },
+  { key: 'fat', name: 'Fat', emoji: '🥑', tone: 'lilac' },
+] as const;
+
+/** Calories plus whichever macros are known. Compact, or a large block led by the food's sticker when given its name. */
+export function NutritionLine({ nutrition, food }: { nutrition: Nutrition; food?: string }) {
+  const macros = MACROS.flatMap((m) => {
+    const grams = nutrition[m.key];
+    return grams === undefined ? [] : [{ ...m, grams }];
+  });
+  const kcal = <p className="nutrition-kcal" aria-live="polite"><strong>{formatWhole(nutrition.kcal)}</strong> kcal</p>;
   return (
-    <div className="nutrition">
-      <p className="nutrition-kcal" aria-live="polite"><strong>{formatWhole(nutrition.kcal)}</strong> kcal</p>
+    <div className={food === undefined ? 'nutrition' : 'nutrition nutrition-large'}>
+      {food === undefined ? kcal : (
+        <div className="nutrition-lead tone-lime"><Sticker emoji={foodEmoji(food)} size="xl" />{kcal}</div>
+      )}
       {macros.length > 0 && (
         <dl className="macros">
-          {macros.map(([name, grams]) => (
-            <div key={name}><dt>{name}</dt><dd>{formatAmount(grams)} g</dd></div>
+          {macros.map(({ key, name, emoji, tone, grams }) => (
+            <div key={key} className={`tone-${tone}`}>
+              <dt><Sticker emoji={emoji} size="sm" />{name}</dt>
+              <dd>{formatAmount(grams)} g</dd>
+            </div>
           ))}
         </dl>
       )}
@@ -188,6 +205,7 @@ export function PortionPicker({ food, amount, onChange }: { food: Food; amount: 
   const invalid = text.trim() !== '' && !((parseNumber(text) ?? 0) > 0);
   return (
     <div className="stack">
+      <NutritionLine nutrition={scaleNutrition(food.per100, amount)} food={food.name} />
       <Field
         label="Amount" suffix={food.unit} inputMode="decimal" value={text}
         hint={food.serving ? `One serving is ${formatAmount(food.serving)} ${food.unit}` : undefined}
@@ -208,7 +226,6 @@ export function PortionPicker({ food, amount, onChange }: { food: Food; amount: 
           </button>
         ))}
       </div>
-      <NutritionLine nutrition={scaleNutrition(food.per100, amount)} />
       <MicroList micros={amount > 0 ? scaleNutrition(food.per100, amount).micros : undefined} />
     </div>
   );
@@ -317,11 +334,14 @@ export function FoodForm({ initial, submitLabel, onSubmit }: FoodFormProps) {
         options={[{ value: 'g', label: 'Grams' }, { value: 'ml', label: 'Millilitres' }]}
       />
       <h3>Per 100 {unit}, from the label</h3>
-      <Field label="Calories" suffix="kcal" inputMode="decimal" {...bind('kcal')} />
+      <Field label={<><Emoji>🔥</Emoji> Calories</>} suffix="kcal" inputMode="decimal" {...bind('kcal')} />
       <div className="field-row">
-        <Field label="Protein" suffix="g" inputMode="decimal" {...bind('protein')} />
-        <Field label="Carbs" suffix="g" inputMode="decimal" {...bind('carbs')} />
-        <Field label="Fat" suffix="g" inputMode="decimal" {...bind('fat')} />
+        {MACROS.map((m) => (
+          <Field
+            key={m.key} className={`field-${m.tone}`} label={<><Emoji>{m.emoji}</Emoji> {m.name}</>}
+            suffix="g" inputMode="decimal" {...bind(m.key)}
+          />
+        ))}
       </div>
       <p className="hint">Protein, carbs and fat are optional.</p>
       <div role="status">{warning && <p className="notice">{warning}</p>}</div>

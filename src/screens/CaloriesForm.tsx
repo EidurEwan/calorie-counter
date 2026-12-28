@@ -1,20 +1,25 @@
 import { useState, type FormEvent } from 'react';
 import type { Nutrition } from '../types';
+import { Emoji, Sticker } from '../ui/Emoji';
 import { Button, Field, focusFirstError, formatWhole, parseNumber, toInput, useSave } from '../ui';
 
 interface Value { name: string; kcal: number; nutrition?: Nutrition }
 
-const MACROS = [['protein', 'Protein'], ['carbs', 'Carbs'], ['fat', 'Fat']] as const;
+const MACROS = [
+  ['protein', 'Protein', '🍗', 'pink'], ['carbs', 'Carbs', '🍞', 'yellow'], ['fat', 'Fat', '🥑', 'lilac'],
+] as const;
 
 interface Props {
   kind: 'quick' | 'exercise';
   initial?: Value;
+  /** Sticker beside the calories. */
+  emoji?: string;
   submitLabel: string;
   onSubmit(value: Value): Promise<void>;
 }
 
 /** Name and calories, for quick-adds and exercise. Quick-adds can also have macros. */
-export function CaloriesForm({ kind, initial, submitLabel, onSubmit }: Props) {
+export function CaloriesForm({ kind, initial, emoji, submitLabel, onSubmit }: Props) {
   const exercise = kind === 'exercise';
   const [name, setName] = useState(initial?.name ?? '');
   const [text, setText] = useState(toInput(initial?.kcal));
@@ -56,8 +61,9 @@ export function CaloriesForm({ kind, initial, submitLabel, onSubmit }: Props) {
   return (
     <form className="stack" onSubmit={submit} noValidate>
       <Field
-        className="field-lead"
-        label={exercise ? 'Calories burned' : 'Calories'} suffix="kcal" inputMode="decimal" value={text} error={error}
+        className={`field-lead figure-block ${exercise ? 'tone-sky' : 'tone-lime'}`}
+        label={<><Sticker emoji={emoji ?? (exercise ? '💪' : '🔥')} size="lg" />{exercise ? 'Calories burned' : 'Calories'}</>}
+        suffix="kcal" inputMode="decimal" value={text} error={error}
         hint={exercise
           ? `Half counts towards your day, because burn estimates tend to run high.${kcal > 0 ? ` This adds ${formatWhole(kcal / 2)} kcal.` : ''}`
           : undefined}
@@ -66,9 +72,10 @@ export function CaloriesForm({ kind, initial, submitLabel, onSubmit }: Props) {
       {!exercise && (
         <div className="stack-tight">
           <div className="field-row">
-            {MACROS.map(([key, label]) => (
+            {MACROS.map(([key, label, icon, tone]) => (
               <Field
-                key={key} label={label} suffix="g" inputMode="decimal" value={macros[key]} error={macroError[key]}
+                key={key} className={`field-${tone}`} label={<><Emoji>{icon}</Emoji> {label}</>}
+                suffix="g" inputMode="decimal" value={macros[key]} error={macroError[key]}
                 onChange={(e) => {
                   const { value } = e.target;
                   setMacros((old) => ({ ...old, [key]: value }));

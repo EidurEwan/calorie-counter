@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../ui';
+import { Sticker } from '../ui/Emoji';
 import { scan, type CameraProblem, type CameraState } from './camera';
 
 const PROBLEMS: Record<CameraProblem, { title: string; text: string; retry: boolean }> = {
@@ -67,15 +68,18 @@ export function Scanner({ ignore, onCode }: { ignore?: string; onCode(code: stri
       {/* The video stays mounted, only hidden, so a retry has an element to play in. */}
       <div className="scan-view" hidden={problem !== undefined}>
         <video ref={videoRef} className="scan-video" playsInline muted aria-hidden="true" />
+        {state === 'starting' && (
+          <svg viewBox="0 0 24 24" width="72" height="72" aria-hidden="true" className="icon scan-starting"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M8 8.5v7M12 8.5v7M16 8.5v7" /></svg>
+        )}
         {state === 'scanning' && (
           <div className="scan-guide" aria-hidden="true">
-            <span className="scan-corner" /><span className="scan-corner" /><span className="scan-corner" /><span className="scan-corner" />
+            <Corner /><Corner /><Corner /><Corner />
           </div>
         )}
       </div>
       {problem ? (
         <div className="scan-notice" role="alert">
-          <svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true" className="icon"><path d="M8.5 6.5 9.7 5h4.6l1.7 2.5h2A1.5 1.5 0 0 1 19.5 9v7.5M17 19H6a1.5 1.5 0 0 1-1.5-1.5V9A1.5 1.5 0 0 1 6 7.5M9.6 11.2a3.3 3.3 0 0 0 4.6 4.6M4 4l16 16" /></svg>
+          <Sticker emoji="📷" size="xl" />
           <h3 className="scan-subtitle">{problem.title}</h3>
           <p>{problem.text}</p>
           {problem.retry && <Button variant="soft" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>}
@@ -89,4 +93,10 @@ export function Scanner({ ignore, onCode }: { ignore?: string; onCode(code: stri
       )}
     </>
   );
+}
+
+/** White on a dark line, so it shows on any picture. */
+function Corner() {
+  const line = 'M5 35V21A16 16 0 0 1 21 5H35';
+  return <svg viewBox="0 0 40 40" className="scan-corner"><path d={line} /><path d={line} /></svg>;
 }

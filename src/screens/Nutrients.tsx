@@ -2,11 +2,12 @@ import { useEffect, useRef } from 'react';
 import type { LogEntry } from '../types';
 import { NUTRIENTS, microTotals, type Nutrient } from '../lib/nutrients';
 import { Button, formatAmount, formatNutrient } from '../ui';
+import { Sticker, type Tone } from '../ui/Emoji';
 
-const GROUPS: { group: Nutrient['group']; title: string; hint?: string }[] = [
-  { group: 'vitamin', title: 'Vitamins' },
-  { group: 'mineral', title: 'Minerals and fibre' },
-  { group: 'limit', title: 'Usually kept below', hint: 'For these, the figure is a daily maximum rather than something to reach.' },
+const GROUPS: { group: Nutrient['group']; title: string; emoji: string; tone: Tone; hint?: string }[] = [
+  { group: 'vitamin', title: 'Vitamins', emoji: '🍊', tone: 'lime' },
+  { group: 'mineral', title: 'Minerals and fibre', emoji: '🥦', tone: 'sky' },
+  { group: 'limit', title: 'Usually kept below', emoji: '🧂', tone: 'white', hint: 'For these, the figure is a daily maximum rather than something to reach.' },
 ];
 
 export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; heading: string; onClose(): void }) {
@@ -23,19 +24,21 @@ export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; 
 
   return (
     <main className="page nutrients">
-      <header className="page-head">
-        <h1 ref={title} tabIndex={-1}>Nutrients</h1>
-        <Button variant="quiet" onClick={onClose}>Close</Button>
-      </header>
-      <p className="nutrients-intro">
-        {heading}.{' '}
-        {count === 0 ? 'Nothing logged yet.'
-          : best === 0 ? 'None of these entries has vitamin or mineral details. Foods found through search do.'
-          : best < count ? `These figures cover ${best} of ${count} entries, so real totals may be higher. Scanned products and quick adds often have few details.`
-          : 'These figures cover everything you logged, except where noted.'}
-      </p>
+      <div className="nutrients-top">
+        <header className="page-head">
+          <h1 ref={title} tabIndex={-1}>Nutrients</h1>
+          <Button variant="quiet" onClick={onClose}>Close</Button>
+        </header>
+        <p className="nutrients-intro">
+          <strong>{heading}.</strong>{' '}
+          {count === 0 ? 'Nothing logged yet.'
+            : best === 0 ? 'None of these entries has vitamin or mineral details. Foods found through search do.'
+            : best < count ? `These figures cover ${best} of ${count} entries, so real totals may be higher. Scanned products and quick adds often have few details.`
+            : 'These figures cover everything you logged, except where noted.'}
+        </p>
+      </div>
 
-      {best > 0 && GROUPS.map(({ group, title: name, hint }) => {
+      {best > 0 && GROUPS.map(({ group, title: name, emoji, tone, hint }) => {
         const members = NUTRIENTS.filter((n) => n.group === group);
         const missing = members.filter((n) => !totals[n.key]);
         // Gathered under the list, so the same words are not repeated on every row.
@@ -45,8 +48,8 @@ export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; 
           if (known !== undefined && known < best) partial.set(known, [...(partial.get(known) ?? []), n.label]);
         }
         return (
-          <section key={group} className={group === 'limit' ? 'nutrients-limit' : undefined}>
-            <h2>{name}</h2>
+          <section key={group} className={`nutrients-${group}`}>
+            <div className="nutrient-heading"><Sticker emoji={emoji} tone={tone} /><h2>{name}</h2></div>
             {hint && <p className="hint">{hint}</p>}
             {missing.length < members.length && (
               <ul className="nutrient-list">

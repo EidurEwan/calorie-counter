@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LogEntry, Profile, Target } from '../types';
 import { addDays, average, localDate, macroTotals, proteinFor, summarize, targetFor } from '../lib/calc';
 import { entriesBetween, updateEntry } from '../lib/db';
+import { entryEmoji, PLATE } from '../lib/emoji';
 import { ScanFlow } from '../scan/ScanFlow';
 import { Button, formatAmount, formatWhole } from '../ui';
+import { Sticker } from '../ui/Emoji';
 import { AddSheet } from './AddSheet';
 import { Calendar } from './Calendar';
 import { Dial } from './Dial';
@@ -174,32 +176,34 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
   return (
     <>
       <main className="page today">
-        <header className="page-head">
-          <h1>{heading}</h1>
-          <Button className="icon-btn" aria-label="Settings" onClick={() => setOpen({ name: 'settings' })}><SettingsIcon /></Button>
-        </header>
-        {failed && (
-          <div role="alert" className="notice">
-            <p>{shown ? 'The latest changes couldn’t be loaded.' : 'Today’s log couldn’t be loaded.'}</p>
-            <Button variant="quiet" onClick={refresh}>Try again</Button>
-          </div>
-        )}
-
-        {(shown || !failed) && <Dial summary={summary} past={past} />}
-
-        {summary && (
-          <dl className="figures">
-            <div><dt>Eaten</dt><dd>{formatWhole(summary.eaten)}</dd></div>
-            <div><dt>Target</dt><dd>{formatWhole(summary.target)}</dd></div>
-            <div>
-              <dt>Exercise</dt>
-              <dd>
-                {formatWhole(summary.burned)}
-                {summary.burned > 0 && <span className="figure-note">{formatWhole(summary.burned / 2)} added</span>}
-              </dd>
+        <div className="today-top">
+          <header className="page-head">
+            <h1>{heading}</h1>
+            <Button className="icon-btn" aria-label="Settings" onClick={() => setOpen({ name: 'settings' })}><SettingsIcon /></Button>
+          </header>
+          {failed && (
+            <div role="alert" className="notice">
+              <p>{shown ? 'The latest changes couldn’t be loaded.' : 'Today’s log couldn’t be loaded.'}</p>
+              <Button variant="quiet" onClick={refresh}>Try again</Button>
             </div>
-          </dl>
-        )}
+          )}
+
+          {(shown || !failed) && <Dial summary={summary} entries={shown?.entries} past={past} />}
+
+          {summary && (
+            <dl className="figures">
+              <div><dt>Eaten</dt><dd>{formatWhole(summary.eaten)}</dd></div>
+              <div><dt>Target</dt><dd>{formatWhole(summary.target)}</dd></div>
+              <div>
+                <dt>Exercise</dt>
+                <dd>
+                  {formatWhole(summary.burned)}
+                  {summary.burned > 0 && <span className="figure-note">{formatWhole(summary.burned / 2)} added</span>}
+                </dd>
+              </div>
+            </dl>
+          )}
+        </div>
 
         {shown && <Macros totals={macroTotals(shown.entries)} proteinGoal={proteinFor(targets, date, profile)} onMore={() => setOpen({ name: 'nutrients' })} />}
 
@@ -216,9 +220,8 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
             <h2>{past ? 'Logged this day' : 'Logged today'}</h2>
             {shown.entries.length === 0 ? (
               <div className="timeline-empty">
+                <Sticker emoji={PLATE} tone="lime" size="xl" />
                 <p>{past ? 'Nothing logged. Anything you add now goes on this day.' : 'Nothing yet. Tap + to add food or exercise.'}</p>
-                {/* The plus sits straight below, in the middle of the nav bar. */}
-                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" className="icon"><path d="M12 4.5v15M5.5 13l6.5 6.5 6.5-6.5" /></svg>
               </div>
             ) : (
               <ol className="timeline">
@@ -265,7 +268,7 @@ function EntryRow({ entry, onOpen }: { entry: LogEntry; onOpen(): void }) {
   const time = new Date(entry.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   return (
     <button type="button" className="entry" onClick={onOpen}>
-      <span className={`entry-icon entry-icon-${entry.kind}`}><KindIcon kind={entry.kind} /></span>
+      <span className={`entry-sticker entry-sticker-${entry.kind}`}><Sticker emoji={entryEmoji(entry)} /></span>
       <span className="entry-time">{time}</span>{' '}
       <span className="entry-name">
         {entry.name}
@@ -275,17 +278,6 @@ function EntryRow({ entry, onOpen }: { entry: LogEntry; onOpen(): void }) {
       <span className="entry-kcal">{formatWhole(entry.kcal)} <span className="entry-unit">kcal</span></span>
     </button>
   );
-}
-
-/** Cutlery for food, a bolt for a quick add, a dumbbell for exercise. */
-const KIND_PATHS: Record<LogEntry['kind'], string> = {
-  food: 'M5 3.5v4.75a3 3 0 0 0 6 0V3.5M8 3.5v17M18 20.5v-17c-2.5 1.25-3.75 4-3.75 7.5v2.5H18',
-  quick: 'M13 3.5L5.5 13.5H11L10 20.5L18.5 10H12.5Z',
-  exercise: 'M8.5 12h7M8.5 5.5v13M15.5 5.5v13M5 8.5v7M19 8.5v7M2.5 12H5M19 12h2.5',
-};
-
-function KindIcon({ kind }: { kind: LogEntry['kind'] }) {
-  return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" className="icon"><path d={KIND_PATHS[kind]} /></svg>;
 }
 
 function SettingsIcon() {

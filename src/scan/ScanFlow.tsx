@@ -3,8 +3,10 @@ import type { Food, NewFood } from '../types';
 import { barcodeProblem, isShopCode, normalizeBarcode } from '../lib/barcode';
 import { nutritionWarning, scaleNutrition } from '../lib/calc';
 import { addFood, getFoodByBarcode, logFoods, updateFood } from '../lib/db';
+import { foodEmoji } from '../lib/emoji';
 import { lookupBarcode } from '../lib/lookup';
 import { Button, Field, FoodForm, formatWhole, parseNumber, PortionPicker, Sheet, toInput } from '../ui';
+import { Sticker } from '../ui/Emoji';
 import { Scanner } from './Scanner';
 import './scan.css';
 
@@ -175,64 +177,80 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
   }, 0);
   const count = items.length === 1 ? '1 item' : `${items.length} items`;
 
-  const title = (text: string) => <h2 ref={heading} tabIndex={-1} className="scan-title">{text}</h2>;
   const errorLine = error && <p className="scan-error" role="alert">{error}</p>;
+
+  /** Every step is a block of colour with the title, then white. `plain` keeps the top white, for steps that bring their own block. */
+  const screen = (title: string, top: ReactNode, rest: ReactNode, plain = false) => (
+    <div className={plain ? 'scan-inner scan-plain' : 'scan-inner'}>
+      <div className="scan-block">
+        <div className="scan-column">
+          <div className="scan-top">
+            <h2 ref={heading} tabIndex={-1} className="scan-title">{title}</h2>
+            <Button variant="quiet" className="scan-close" disabled={busy} onClick={close}>Close</Button>
+          </div>
+          {top}
+        </div>
+      </div>
+      <div className="scan-rest">
+        <div className="scan-column">{rest}</div>
+      </div>
+    </div>
+  );
 
   function body(): ReactNode {
     switch (step.kind) {
       case 'scan':
-        return (
-          <>
-            {title(items.length ? 'Scan the next item' : 'Scan a barcode')}
-            {!asking && <Scanner ignore={ignore} onCode={find} />}
-            <div className="scan-actions">
-              {items.length > 0 && (
-                <Button variant="primary" onClick={() => go({ kind: 'review' })}>Review {count}, {kcalText(groupKcal)}</Button>
-              )}
-              <Button variant="soft" onClick={() => go({ kind: 'manual' })}>Enter the number</Button>
-            </div>
-          </>
+        return screen(
+          items.length ? 'Scan the next item' : 'Scan a barcode',
+          !asking && <Scanner ignore={ignore} onCode={find} />,
+          <div className="scan-actions">
+            {items.length > 0 && (
+              <Button variant="primary" onClick={() => go({ kind: 'review' })}>Review {count}, {kcalText(groupKcal)}</Button>
+            )}
+            <Button variant="soft" onClick={() => go({ kind: 'manual' })}>Enter the number</Button>
+          </div>,
         );
       case 'manual':
-        return (
-          <>
-            {title('Enter the number')}
-            <ManualEntry onCode={find} onBack={() => backToScan()} />
-          </>
-        );
+        return screen('Enter the number', null, <ManualEntry onCode={find} onBack={() => backToScan()} />);
       case 'looking':
-        return (
-          <>
-            {title('Looking it up')}
-            <div className="scan-lookup">
-              <svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true" className="icon"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M8 8.5v7M12 8.5v7M16 8.5v7" /></svg>
-              <p role="status">Finding {step.code}…</p>
-            </div>
-            <div className="scan-actions">
-              <Button variant="soft" onClick={() => backToScan(step.code)}>Cancel</Button>
-            </div>
-          </>
+        return screen(
+          'Looking it up',
+          <div className="scan-moment">
+            <span className="scan-disc">
+              <svg viewBox="0 0 24 24" width="56" height="56" aria-hidden="true" className="icon"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M8 8.5v7M12 8.5v7M16 8.5v7" /></svg>
+            </span>
+            <p role="status">Finding {step.code}…</p>
+          </div>,
+          <div className="scan-actions">
+            <Button variant="soft" onClick={() => backToScan(step.code)}>Cancel</Button>
+          </div>,
         );
       case 'offline':
-        return (
-          <>
-            {title('Could not reach the food database')}
+        return screen(
+          'Could not reach the food database',
+          <div className="scan-moment">
+            <Sticker emoji="📡" size="xl" />
             <p>You may be offline. Try again, or copy the values from the label.</p>
-            <div className="scan-actions">
-              <Button variant="primary" onClick={() => find(step.code)}>Try again</Button>
-              <Button variant="soft" onClick={() => go({ kind: 'form', code: step.code, reason: 'offline', initial: {} })}>
-                Enter the label
-              </Button>
-              <Button variant="quiet" onClick={() => backToScan(step.code)}>Back to scanning</Button>
-            </div>
-          </>
+          </div>,
+          <div className="scan-actions">
+            <Button variant="primary" onClick={() => find(step.code)}>Try again</Button>
+            <Button variant="soft" onClick={() => go({ kind: 'form', code: step.code, reason: 'offline', initial: {} })}>
+              Enter the label
+            </Button>
+            <Button variant="quiet" onClick={() => backToScan(step.code)}>Back to scanning</Button>
+          </div>,
         );
       case 'form':
-        return (
+        return screen(
+          step.reason === 'incomplete' ? 'Complete the details' : 'Add this product',
+          <div className="scan-why">
+            <Sticker emoji={isShopCode(step.code) ? '🏪' : '🏷️'} size="lg" />
+            <div>
+              <p>{isShopCode(step.code) ? SHOP_CODE_TEXT : FORM_TEXT[step.reason]}</p>
+              <p className="scan-code">Barcode {step.code}</p>
+            </div>
+          </div>,
           <>
-            {title(step.reason === 'incomplete' ? 'Complete the details' : 'Add this product')}
-            <p>{isShopCode(step.code) ? SHOP_CODE_TEXT : FORM_TEXT[step.reason]}</p>
-            <p className="scan-muted">Barcode {step.code}</p>
             <FoodForm
               key={step.code}
               initial={{ ...step.initial, barcode: step.code, source: 'label' }}
@@ -242,12 +260,13 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
             <div className="scan-actions">
               <Button variant="quiet" disabled={busy} onClick={() => backToScan(step.code)}>Skip this item</Button>
             </div>
-          </>
+          </>,
         );
       case 'edit':
-        return (
+        return screen(
+          'Edit details',
+          null,
           <>
-            {title('Edit details')}
             <FoodForm
               initial={step.food}
               submitLabel="Save details"
@@ -256,16 +275,16 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
             <div className="scan-actions">
               <Button variant="quiet" disabled={busy} onClick={() => go({ ...step, kind: 'portion' })}>Back to portion</Button>
             </div>
-          </>
+          </>,
         );
       case 'portion': {
         const { food, amount } = step;
         const warning = nutritionWarning(food.per100);
         const blocked = busy || !isAmount(amount);
-        return (
+        return screen(
+          food.name,
+          food.brand && <p className="scan-brand">{food.brand}</p>,
           <>
-            {title(food.name)}
-            {food.brand && <p className="scan-muted">{food.brand}</p>}
             <PortionPicker food={food} amount={amount} onChange={(n) => setStep({ ...step, amount: n })} />
             {warning && <p className="scan-note">{warning}</p>}
             {errorLine}
@@ -280,19 +299,22 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
               </div>
             </div>
             {food.source === 'openfoodfacts' && <p className="scan-muted">Product data from Open Food Facts</p>}
-          </>
+          </>,
+          true,
         );
       }
       case 'review':
-        return (
+        return screen(
+          `Review ${count}`,
+          <p className="scan-total"><span>Total</span><span><strong>{formatWhole(groupKcal)}</strong> kcal</span></p>,
           <>
-            {title(`Review ${count}`)}
             <ul className="scan-list">
               {items.map((item) => {
                 const amount = parseAmount(item.text);
                 const ok = isAmount(amount);
                 return (
                   <li key={item.key} className="scan-item">
+                    <Sticker emoji={foodEmoji(item.food.name)} size="sm" />
                     <div className="scan-item-head">
                       <span>{item.food.name}</span>
                       <span className="scan-kcal">{ok ? kcalText(scaleNutrition(item.food.per100, amount).kcal) : '–'}</span>
@@ -319,25 +341,19 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
                 );
               })}
             </ul>
-            <p className="scan-total"><span>Total</span><span>{kcalText(groupKcal)}</span></p>
             {errorLine}
             <div className="scan-actions">
               <Button variant="primary" disabled={busy || !groupValid} onClick={logGroup}>Log {count}</Button>
               <Button variant="soft" disabled={busy} onClick={() => backToScan(items.at(-1)?.food.barcode)}>Scan another</Button>
             </div>
-          </>
+          </>,
         );
     }
   }
 
   return (
-    <div className="scan-screen" role="dialog" aria-modal="true" aria-label="Scan food">
-      <div className="scan-inner">
-        <div className="scan-top">
-          <Button variant="quiet" disabled={busy} onClick={close}>Close</Button>
-        </div>
-        {body()}
-      </div>
+    <div className={step.kind === 'portion' ? 'scan-screen scan-screen-plain' : 'scan-screen'} role="dialog" aria-modal="true" aria-label="Scan food">
+      {body()}
       {asking && (
         <Sheet title="Close without logging?" onClose={() => setAsking(false)}>
           <p>What you scanned has not been logged yet.</p>

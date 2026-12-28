@@ -3,8 +3,9 @@ import type { Profile, Target } from '../types';
 import { parseBackup, toBackup, type BackupResult } from '../lib/backup';
 import { localDate, proteinFor, targetFor } from '../lib/calc';
 import { readAll, replaceAll } from '../lib/db';
+import { Sticker } from '../ui/Emoji';
 import { Button, Sheet, formatAmount, formatWhole, useSave } from '../ui';
-import { goalLabel, Setup, TargetStep } from './Setup';
+import { goalEmoji, goalLabel, Setup, TargetStep } from './Setup';
 
 const LAST_BACKUP = 'calorie-counter:last-backup';
 const niceDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -50,18 +51,25 @@ export function Settings({ profile, targets, onChanged, onClose }: Props) {
 
   return (
     <main className="page settings">
-      <header className="page-head">
-        <h1 ref={heading} tabIndex={-1}>Settings</h1>
-        <Button variant="quiet" onClick={onClose}>Close</Button>
-      </header>
+      <div className="settings-opening form-opening tone-sky">
+        <header className="page-head">
+          <h1 ref={heading} tabIndex={-1}>Settings</h1>
+          <Button variant="quiet" onClick={onClose}>Close</Button>
+        </header>
+        <div className="settings-about">
+          <Sticker emoji={goalEmoji(profile.goal)} size="lg" />
+          <dl>
+            <div><dt>Goal</dt><dd>{goalLabel(profile.goal)}</dd></div>
+            <div><dt>Weight</dt><dd>{formatAmount(profile.weightKg)} kg</dd></div>
+          </dl>
+        </div>
+      </div>
 
       <section className="stack">
         <h2>Daily targets</h2>
         <dl className="settings-targets">
-          <div className="settings-figure"><dt>Calories</dt><dd>{formatWhole(kcal)} <span>kcal</span></dd></div>
-          <div className="settings-figure"><dt>Protein</dt><dd>{formatWhole(protein)} <span>g</span></dd></div>
-          <div className="settings-detail"><dt>Goal</dt><dd>{goalLabel(profile.goal)}</dd></div>
-          <div className="settings-detail"><dt>Weight</dt><dd>{formatAmount(profile.weightKg)} kg</dd></div>
+          <div className="settings-figure tone-lime"><dt><Sticker emoji="🔥" />Calories</dt><dd>{formatWhole(kcal)} <span>kcal</span></dd></div>
+          <div className="settings-figure tone-pink"><dt><Sticker emoji="🍗" />Protein</dt><dd>{formatWhole(protein)} <span>g</span></dd></div>
         </dl>
         <div role="status">{saved && <p className="settings-status done"><StatusIcon done />Saved. New targets apply from today, and earlier days keep theirs.</p>}</div>
         <div className="settings-actions">
@@ -145,7 +153,7 @@ function Backup({ onRestored }: { onRestored(): Promise<void> }) {
 
   return (
     <section className="stack">
-      <h2>Backup</h2>
+      <div className="settings-title"><Sticker emoji="💾" tone="sky" /><h2>Backup</h2></div>
       <p>Your log is stored only on this phone. A backup is a file with your foods, log, body details and targets.</p>
       <p className={last ? 'settings-status done' : 'settings-status'}>
         <StatusIcon done={Boolean(last)} />

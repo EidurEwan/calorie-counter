@@ -2,7 +2,9 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'rea
 import type { Food } from '../types';
 import { getFood, recentFoods } from '../lib/db';
 import { filterSaved, loadFoods, searchFoods, type RefFood } from '../lib/foodSearch';
+import { foodEmoji } from '../lib/emoji';
 import { Button, Field, formatWhole } from '../ui';
+import { Sticker } from '../ui/Emoji';
 
 interface Props { query: string; onQuery(q: string): void; onPick(food: Food): void }
 
@@ -42,26 +44,27 @@ export function FoodSearch({ query, onQuery, onPick }: Props) {
       {index === 'loading' && (
         <>
           <p className="hint" role="status">Loading the food list</p>
-          <div className="search-loading" aria-hidden="true"><span /><span /><span /><span /></div>
+          <ListLoading />
         </>
       )}
       {index === 'failed' && (
-        <div role="alert" className="notice search-failed">
+        <div role="alert" className="food-state">
+          <Sticker emoji="📡" tone="yellow" size="xl" />
           <p>The food list couldn’t be loaded. Check your connection. Foods you have used before still show here.</p>
-          <Button variant="quiet" onClick={load}>Try again</Button>
+          <Button onClick={load}>Try again</Button>
         </div>
       )}
       {!typed && index !== 'loading' && (
-        <div className="search-state">
-          <SearchIcon />
+        <div className="food-state">
+          {index !== 'failed' && <Sticker emoji="🛒" tone="lime" size="xl" />}
           <p>Best for everyday foods. For packaged products, scanning the barcode is more exact.</p>
         </div>
       )}
       {mine.length > 0 && <Results title="Foods you’ve used" foods={mine} onPick={pick} />}
       {found.length > 0 && <Results title="Everyday foods" foods={found} onPick={pick} />}
       {typed && Array.isArray(index) && mine.length + found.length === 0 && (
-        <div className="search-state">
-          <SearchIcon />
+        <div className="food-state">
+          <Sticker emoji="🍽️" tone="lilac" size="xl" />
           <p role="status"><strong>No match.</strong> Try fewer words, or go back and choose New food.</p>
         </div>
       )}
@@ -93,6 +96,7 @@ export function FoodRow({ food, onPick }: { food: Food; onPick(): void }) {
   const lead = comma > 0 ? food.name.slice(0, comma) : food.name;
   return (
     <button type="button" className="recent-food" onClick={onPick}>
+      <Sticker emoji={foodEmoji(food.name)} />
       <span className="food-title">
         {lead}
         {comma > 0 && <span className="food-rest">{food.name.slice(comma)}</span>}
@@ -103,8 +107,7 @@ export function FoodRow({ food, onPick }: { food: Food; onPick(): void }) {
   );
 }
 
-function SearchIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" className="icon"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
-  );
+/** Stands where a list of foods is about to appear. */
+export function ListLoading() {
+  return <div className="food-loading" aria-hidden="true"><span /><span /><span /></div>;
 }

@@ -2,22 +2,24 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Activity, Goal, Profile, Sex } from '../types';
 import { LOW_TARGET, PROTEIN_PER_KG, suggestProtein, suggestTarget } from '../lib/calc';
 import { saveSetup } from '../lib/db';
+import { Sticker } from '../ui/Emoji';
 import { Button, Choice, Field, focusFirstError, formatAmount, formatWhole, parseNumber, toInput, useSave } from '../ui';
 
-const activities: { value: Activity; label: string; detail: string }[] = [
-  { value: 'sedentary', label: 'Mostly sitting', detail: 'Desk work, driving, little walking' },
-  { value: 'light', label: 'On your feet some of the day', detail: 'Regular walking, light chores' },
-  { value: 'moderate', label: 'On your feet most of the day', detail: 'Shop work, teaching, nursing' },
-  { value: 'active', label: 'Physical work', detail: 'Building, farming, heavy lifting' },
+const activities: { value: Activity; label: string; detail: string; emoji: string }[] = [
+  { value: 'sedentary', emoji: '🪑', label: 'Mostly sitting', detail: 'Desk work, driving, little walking' },
+  { value: 'light', emoji: '🚶', label: 'On your feet some of the day', detail: 'Regular walking, light chores' },
+  { value: 'moderate', emoji: '👟', label: 'On your feet most of the day', detail: 'Shop work, teaching, nursing' },
+  { value: 'active', emoji: '🔨', label: 'Physical work', detail: 'Building, farming, heavy lifting' },
 ];
 
-const goals: { value: Goal; label: string; detail: string }[] = [
-  { value: 'lose', label: 'Lose weight', detail: 'A moderate cut below what you use' },
-  { value: 'maintain', label: 'Stay the same', detail: 'Also shows your 7-day average' },
-  { value: 'gain', label: 'Build muscle', detail: 'A little above what you use' },
+const goals: { value: Goal; label: string; detail: string; emoji: string }[] = [
+  { value: 'lose', emoji: '🥗', label: 'Lose weight', detail: 'A moderate cut below what you use' },
+  { value: 'maintain', emoji: '⚖️', label: 'Stay the same', detail: 'Also shows your 7-day average' },
+  { value: 'gain', emoji: '💪', label: 'Build muscle', detail: 'A little above what you use' },
 ];
 
 export const goalLabel = (goal: Goal) => goals.find((g) => g.value === goal)?.label ?? '';
+export const goalEmoji = (goal: Goal) => goals.find((g) => g.value === goal)?.emoji ?? '🎯';
 
 const explain: Record<Goal, string> = {
   lose: 'This target sits moderately below that, for gradual weight loss.',
@@ -90,9 +92,10 @@ export function Setup({ onDone, initial, onCancel, submitLabel = 'Start' }: Setu
 
   return (
     <main className="page setup">
-      <header className="setup-intro">
+      <header className="setup-intro form-opening tone-lime">
         <h1>{initial ? 'Your details' : 'Set your daily targets'}</h1>
-        <p className="hint">
+        <Sticker emoji="🎯" size="xl" />
+        <p>
           {initial ? 'Your calorie and protein targets are worked out again from these.'
             : 'A few details give you starting targets for calories and protein. They stay on this phone.'}
         </p>
@@ -174,8 +177,9 @@ export function TargetStep({ profile, submitLabel, current, onBack, onDone }: Ta
 
   return (
     <main className="page setup">
-      <header className="setup-intro">
+      <header className="setup-intro form-opening tone-lime">
         <h1 ref={heading} tabIndex={-1}>Your daily targets</h1>
+        <Sticker emoji={goalEmoji(profile.goal)} size="xl" />
         <p>
           You use about {formatWhole(suggestion.maintenance)} kcal on a normal day without workouts.{' '}
           {explain[profile.goal]}
@@ -183,8 +187,8 @@ export function TargetStep({ profile, submitLabel, current, onBack, onDone }: Ta
       </header>
       <form className="stack" onSubmit={submit} noValidate>
         <Field
-          className="field-lead setup-result setup-result-main"
-          label="Calories" suffix="kcal" inputMode="numeric" value={text} error={error}
+          className="field-lead figure-block setup-result setup-result-main tone-lime"
+          label={<><Sticker emoji="🔥" />Calories</>} suffix="kcal" inputMode="numeric" value={text} error={error}
           hint={`Suggested: ${formatWhole(suggestion.kcal)} kcal. Change it if you already have a target.`}
           onChange={(e) => { setText(e.target.value); setError(undefined); }}
         />
@@ -197,8 +201,8 @@ export function TargetStep({ profile, submitLabel, current, onBack, onDone }: Ta
           )}
         </div>
         <Field
-          className="field-lead setup-result"
-          label="Protein" suffix="g" inputMode="numeric" value={proteinText} error={proteinError}
+          className="field-lead figure-block setup-result tone-pink"
+          label={<><Sticker emoji="🍗" />Protein</>} suffix="g" inputMode="numeric" value={proteinText} error={proteinError}
           hint={`Suggested: ${formatWhole(suggestedProtein)} g, based on ${formatAmount(PROTEIN_PER_KG[profile.goal])} g per kg of body weight${profile.weightKg > 25 * (profile.heightCm / 100) ** 2 ? ', adjusted for your height' : ''}.`}
           onChange={(e) => { setProteinText(e.target.value); setProteinError(undefined); }}
         />

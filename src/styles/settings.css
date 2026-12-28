@@ -1,52 +1,78 @@
 /* Setup and settings */
-.setup { gap: 2rem; }
-.setup-intro { gap: 0.75rem; padding-top: 0.75rem; }
-.setup-intro h1 { font-size: 2rem; line-height: 1.15; letter-spacing: -0.02em; }
-.setup-intro .hint { font-size: 1rem; }
-.setup-group { display: grid; gap: 1.5rem; }
-.setup-group + .setup-group { padding-top: 1.75rem; border-top: 1px solid var(--edge-soft); }
-.setup-topic legend { font-size: 1.25rem; font-weight: 600; line-height: 1.25; }
-.setup-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+body:has(.setup) { --top-color: var(--lime); }
+body:has(.settings) { --top-color: var(--sky); }
 
-/* The result: calories lead, protein follows. */
-.setup .setup-result label { font-size: 1.125rem; font-weight: 600; }
-.setup .setup-result .field-box { border-radius: 20px; }
-.setup .setup-result input { min-height: 68px; padding-left: 1.25rem; border-radius: 19px; font-size: 2rem; }
-.setup .setup-result .field-suffix { padding-right: 1.25rem; font-size: 1.125rem; }
-.setup .setup-result-main input { min-height: 92px; font-size: 3rem; letter-spacing: -0.02em; }
+/* The block of colour each of these pages opens with: edge to edge, and up behind the clock. */
+.form-opening {
+  margin: calc(-1.25rem - env(safe-area-inset-top)) -1.25rem 0;
+  padding: calc(1.25rem + env(safe-area-inset-top)) 1.25rem 1.75rem;
+  border-radius: 0 0 40px 40px;
+}
+.setup-intro {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.125rem 1rem;
+  padding-top: calc(1.25rem + env(safe-area-inset-top));
+}
+.setup-intro h1 { font-size: 2.25rem; line-height: 1.1; letter-spacing: -0.03em; }
+.setup-intro p { grid-column: 1 / -1; }
+
+.setup-group { display: grid; gap: 1.5rem; }
+.setup-topic legend { font-size: 1.5rem; font-weight: 600; line-height: 1.25; }
+.setup-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+
+/* A figure to type, on the colour of what it counts. Also leads quick add and exercise. */
+.figure-block { gap: 0.875rem; padding: 1.125rem; border-radius: var(--radius-lg); }
+.figure-block > label { display: flex; align-items: center; gap: 0.75rem; font-size: 1.25rem; font-weight: 600; line-height: 1.25; }
+.figure-block .hint { color: var(--text); }
+.figure-block .field-suffix { padding-right: 1.125rem; font-size: 1.125rem; }
+.figure-block input[inputmode] { padding-left: 1.125rem; }
+.setup .stack:has(.setup-result) { gap: 1rem; }
+.setup .setup-result input { min-height: 76px; font-size: 2.75rem; letter-spacing: -0.03em; }
+.setup .setup-result-main input { min-height: 92px; font-size: 3.75rem; letter-spacing: -0.04em; }
+.setup .setup-result ~ .button-row { margin-top: 0.75rem; }
 
 /* Settings */
-.settings h2 { font-size: 1.25rem; }
-.settings > section + section { padding-top: 2rem; border-top: 1px solid var(--edge-soft); }
+.settings { display: grid; gap: 2rem; align-content: start; }
+.settings h1 { font-size: 2.25rem; line-height: 1.1; letter-spacing: -0.03em; }
+.settings h2 { font-size: 1.5rem; }
+.settings-opening { display: grid; gap: 1.25rem; }
+.settings-opening .btn { color: var(--text); }
+.settings-about { display: flex; align-items: center; gap: 1rem; }
+.settings-about dl { display: flex; flex: 1; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1rem; min-width: 0; }
+.settings-about dt { font-size: 0.875rem; }
+.settings-about dd { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.settings > section + section { padding-top: 2rem; border-top: 2px solid var(--edge-soft); }
 .settings-actions { display: grid; gap: 0.75rem; }
-.settings-targets {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 1rem;
-  padding: 1rem 1.25rem 0.5rem;
-  border-radius: var(--radius-lg);
-  background: var(--well);
-  box-shadow: var(--pressed);
-}
-.settings-targets dt { color: var(--muted); }
-.settings-targets dd { font-weight: 500; font-variant-numeric: tabular-nums; }
-.settings-figure { padding-bottom: 0.875rem; }
-.settings-figure dt { font-size: 0.875rem; }
-.settings-figure dd { font-size: 1.875rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
-.settings-figure dd span { color: var(--muted); font-size: 1rem; font-weight: 400; letter-spacing: 0; }
-.settings-detail {
-  grid-column: 1 / -1;
+.settings-targets { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.625rem; }
+.settings-figure { padding: 1rem; border-radius: var(--radius-lg); }
+.settings-figure dt { display: grid; justify-items: start; gap: 0.5rem; margin-bottom: 0.25rem; font-weight: 500; }
+.settings-figure dd { font-size: 2.75rem; font-weight: 600; line-height: 1.05; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.settings-figure dd span { display: block; font-size: 1rem; font-weight: 500; line-height: 1.4; letter-spacing: 0; }
+.settings-title { display: flex; align-items: center; gap: 0.75rem; }
+.settings-status {
   display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.75rem 0;
-  border-top: 1px solid var(--shade);
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius);
+  background: var(--well);
+  font-weight: 500;
 }
-.settings-detail dd { text-align: right; }
-.settings-status { display: flex; align-items: flex-start; gap: 0.625rem; font-weight: 500; }
+.settings-status.done { background: var(--lime-soft); }
 .settings-status .icon { flex: none; color: var(--muted); }
 .settings-status.done .icon { color: var(--accent); }
 
+/* Name and figure rows */
+.rows > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.625rem 0; }
+.rows > div + div { border-top: 2px solid var(--edge-soft); }
+.rows dt { color: var(--muted); }
+.rows dd { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+.more-nutrients { padding-inline: 1rem; border: 0; border-radius: 24px; background: var(--lilac-soft); }
+.more-nutrients .rows { padding-bottom: 0.5rem; }
+.more-nutrients .rows > div { border-top: 2px solid var(--lilac); }
+.more-nutrients .rows dt { color: var(--text); }
+
 /* Edit sheet */
-.entry-remove { display: grid; justify-items: center; margin-top: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--edge-soft); }
+.entry-remove { display: grid; justify-items: center; margin-top: 0.25rem; padding-top: 0.75rem; border-top: 2px solid var(--edge-soft); }
 .entry-remove .btn:not(:disabled) { color: var(--error); }
