@@ -1,4 +1,5 @@
 /* Order matters: base first, overrides last. */
+@import './styles/motion.css';
 @import './styles/base.css';
 @import './styles/today.css';
 @import './styles/calendar.css';

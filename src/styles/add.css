@@ -21,7 +21,16 @@
   line-height: 1.25;
   text-align: left;
 }
-.btn.add-block:active { transform: scale(0.97); box-shadow: none; }
+/* `scale` rather than transform, so a press answers even while the block is still landing. */
+.btn.add-block { transition: scale var(--time-press) ease-out, background-color var(--time-press) ease-out; }
+.btn.add-block:active { transform: none; scale: 0.96; box-shadow: none; }
+.add-block :is(.sticker, .icon) { transition: rotate var(--time-press) ease-out, scale var(--time-press) ease-out; }
+.add-block:active :is(.sticker, .icon) { rotate: -8deg; scale: 1.08; }
+/* The menu's entrance, all of it within 0.45s: blocks, their stickers, then the foods below. */
+.add-entering .add-block { animation: rise 0.24s calc(var(--i) * 25ms) var(--ease-out) backwards; }
+.add-entering .add-block :is(.sticker, .icon) { animation: pop 0.28s calc(40ms + var(--i) * 25ms) var(--ease-pop) backwards; }
+.add-entering .recent > :is(h3, .food-state), .add-entering .recent li { animation: rise 0.22s calc(130ms + var(--i, 0) * 12ms) var(--ease-out) backwards; }
+.add-entering .food-state .sticker { animation: pop 0.28s 150ms var(--ease-pop) backwards; }
 .btn.add-block-scan {
   grid-area: scan;
   flex-direction: row-reverse;
@@ -72,9 +81,11 @@
   line-height: 1.4;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.12s ease-out;
+  transition: transform var(--time-press) ease-out, background-color var(--time-press) ease-out;
 }
-.recent-food:active { transform: scale(0.97); }
+.recent-food:active { transform: scale(0.97); background-color: var(--well); }
+.recent-food .sticker { transition: rotate var(--time-press) ease-out; }
+.recent-food:active .sticker { rotate: -8deg; }
 .recent-food .sticker { background: var(--lime-soft); }
 .food-title { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .food-rest { color: var(--muted); font-size: 0.9375rem; font-weight: 400; }
@@ -84,6 +95,9 @@
 .food-kcal strong { color: var(--text); font-size: 1.1875rem; font-weight: 600; }
 .food-per { display: inline-block; font-size: 0.875rem; white-space: nowrap; }
 
+/* Only the first results after an empty box fade in. Later ones swap in place. */
+.food-results { animation: fade 0.1s ease-out; }
+
 /* Nothing to list yet, no match, or the list failed */
 .food-state { display: grid; justify-items: center; gap: 0.875rem; padding: 0.75rem 0.5rem; text-align: center; }
 .food-state p { max-width: 19rem; text-wrap: pretty; }
@@ -91,7 +105,12 @@
 
 /* Rows about to load: a round sticker and a bar */
 .food-loading { display: grid; gap: 1.5rem; padding-top: 0.75rem; }
-.food-loading span { display: flex; align-items: center; gap: 0.75rem; }
+/* Waits a moment, so a list that loads at once never flashes these. Then breathes, row after row. */
+.food-loading { animation: fade 0.2s 0.15s ease-out backwards; }
+.food-loading span { display: flex; align-items: center; gap: 0.75rem; animation: food-loading 0.9s ease-in-out infinite alternate; }
+.food-loading span:nth-child(2) { animation-delay: 0.2s; }
+.food-loading span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes food-loading { to { opacity: 0.45; } }
 .food-loading span::before { content: ''; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--lime-soft); }
 .food-loading span::after { content: ''; width: 55%; height: 16px; border-radius: 8px; background: var(--well); }
 .food-loading span:nth-child(2)::after { width: 38%; }

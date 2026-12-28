@@ -4,11 +4,13 @@ import { localDate } from '../lib/calc';
 import { addEntry, addFood, logFood, recentFoods } from '../lib/db';
 import { Button, FoodForm, PortionPicker, Sheet, formatAmount, useSave } from '../ui';
 import { Sticker } from '../ui/Emoji';
+import { step } from '../ui/motion';
 import { CaloriesForm } from './CaloriesForm';
 import { FoodRow, FoodSearch, ListLoading } from './FoodSearch';
 
 type Step = 'menu' | 'search' | 'quick' | 'custom' | 'exercise';
-type View = { name: Step } | { name: 'portion'; food: Food; from: Step };
+/** `returned` marks the menu reached with Back, where the entrance does not play again. */
+type View = { name: Step; returned?: boolean } | { name: 'portion'; food: Food; from: Step };
 
 const titles = { search: 'Search foods', quick: 'Quick add', custom: 'New food', exercise: 'Add exercise' };
 
@@ -45,31 +47,31 @@ export function AddSheet({ title, onScan, onClose, onLogged, at }: AddSheetProps
       onClose={onClose}
       onBack={view.name === 'menu' ? undefined : () => {
         if (view.name === 'portion' && view.from === 'search') setView({ name: 'search' });
-        else { setView({ name: 'menu' }); load(); }
+        else { setView({ name: 'menu', returned: true }); load(); }
       }}
     >
       {view.name === 'menu' && (
-        <div className="stack">
+        <div className={view.returned ? 'stack' : 'stack add-entering'}>
           <div className="add-bento">
-            <Button variant="primary" className="add-block add-block-scan" onClick={onScan}>
+            <Button variant="primary" className="add-block add-block-scan" style={step(0)} onClick={onScan}>
               <svg viewBox="0 0 24 24" width="64" height="64" aria-hidden="true" className="icon">
                 <path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M8 8.5v7M12 8.5v7M16 8.5v7" />
               </svg>
               Scan a barcode
             </Button>
-            <Button className="add-block add-block-search" onClick={() => setView({ name: 'search' })}>
+            <Button className="add-block add-block-search" style={step(1)} onClick={() => setView({ name: 'search' })}>
               <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true" className="icon"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
               Search foods
             </Button>
-            <Button className="add-block add-block-quick" onClick={() => setView({ name: 'quick' })}>
+            <Button className="add-block add-block-quick" style={step(2)} onClick={() => setView({ name: 'quick' })}>
               <Sticker emoji="🔥" />
               Quick add
             </Button>
-            <Button className="add-block add-block-new" onClick={() => setView({ name: 'custom' })}>
+            <Button className="add-block add-block-new" style={step(3)} onClick={() => setView({ name: 'custom' })}>
               <Sticker emoji="🍽️" />
               New food
             </Button>
-            <Button className="add-block add-block-exercise" onClick={() => setView({ name: 'exercise' })}>
+            <Button className="add-block add-block-exercise" style={step(4)} onClick={() => setView({ name: 'exercise' })}>
               <Sticker emoji="💪" />
               Exercise
             </Button>
@@ -97,8 +99,8 @@ export function AddSheet({ title, onScan, onClose, onLogged, at }: AddSheetProps
             )}
             {Array.isArray(foods) && foods.length > 0 && (
               <ul>
-                {foods.map((food) => (
-                  <li key={food.id}><FoodRow food={food} onPick={() => setView({ name: 'portion', food, from: 'menu' })} /></li>
+                {foods.map((food, i) => (
+                  <li key={food.id} style={step(i)}><FoodRow food={food} onPick={() => setView({ name: 'portion', food, from: 'menu' })} /></li>
                 ))}
               </ul>
             )}

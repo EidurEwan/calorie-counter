@@ -3,7 +3,7 @@ import type { Activity, Goal, Profile, Sex } from '../types';
 import { LOW_TARGET, PROTEIN_PER_KG, suggestProtein, suggestTarget } from '../lib/calc';
 import { saveSetup } from '../lib/db';
 import { Sticker } from '../ui/Emoji';
-import { Button, Choice, Field, focusFirstError, formatAmount, formatWhole, parseNumber, toInput, useSave } from '../ui';
+import { Button, Choice, Count, Field, focusFirstError, formatAmount, formatWhole, parseNumber, toInput, useSave } from '../ui';
 
 const activities: { value: Activity; label: string; detail: string; emoji: string }[] = [
   { value: 'sedentary', emoji: '🪑', label: 'Mostly sitting', detail: 'Desk work, driving, little walking' },
@@ -39,6 +39,9 @@ interface SetupProps {
   /** Set when changing details later, rather than on first use. */
   initial?: Profile; onCancel?(): void; submitLabel?: string;
 }
+
+/** Where a suggestion starts counting: close by, and with as many digits, so the text around it stays put. */
+const countFrom = (n: number) => Math.max(10 ** (String(Math.round(n)).length - 1), Math.round(n * 0.8));
 
 export function Setup({ onDone, initial, onCancel, submitLabel = 'Start' }: SetupProps) {
   const [sex, setSex] = useState<Sex | undefined>(initial?.sex);
@@ -189,7 +192,7 @@ export function TargetStep({ profile, submitLabel, current, onBack, onDone }: Ta
         <Field
           className="field-lead figure-block setup-result setup-result-main tone-lime"
           label={<><Sticker emoji="🔥" />Calories</>} suffix="kcal" inputMode="numeric" value={text} error={error}
-          hint={`Suggested: ${formatWhole(suggestion.kcal)} kcal. Change it if you already have a target.`}
+          hint={<>Suggested: <Count value={suggestion.kcal} from={countFrom(suggestion.kcal)} /> kcal. Change it if you already have a target.</>}
           onChange={(e) => { setText(e.target.value); setError(undefined); }}
         />
         <div role="status">
@@ -203,7 +206,7 @@ export function TargetStep({ profile, submitLabel, current, onBack, onDone }: Ta
         <Field
           className="field-lead figure-block setup-result tone-pink"
           label={<><Sticker emoji="🍗" />Protein</>} suffix="g" inputMode="numeric" value={proteinText} error={proteinError}
-          hint={`Suggested: ${formatWhole(suggestedProtein)} g, based on ${formatAmount(PROTEIN_PER_KG[profile.goal])} g per kg of body weight${profile.weightKg > 25 * (profile.heightCm / 100) ** 2 ? ', adjusted for your height' : ''}.`}
+          hint={<>Suggested: <Count value={suggestedProtein} from={countFrom(suggestedProtein)} />{` g, based on ${formatAmount(PROTEIN_PER_KG[profile.goal])} g per kg of body weight${profile.weightKg > 25 * (profile.heightCm / 100) ** 2 ? ', adjusted for your height' : ''}.`}</>}
           onChange={(e) => { setProteinText(e.target.value); setProteinError(undefined); }}
         />
         <p className="hint">

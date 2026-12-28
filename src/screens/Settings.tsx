@@ -5,6 +5,7 @@ import { localDate, proteinFor, targetFor } from '../lib/calc';
 import { readAll, replaceAll } from '../lib/db';
 import { Sticker } from '../ui/Emoji';
 import { Button, Sheet, formatAmount, formatWhole, useSave } from '../ui';
+import { useCount } from '../ui/motion';
 import { goalEmoji, goalLabel, Setup, TargetStep } from './Setup';
 
 const LAST_BACKUP = 'calorie-counter:last-backup';
@@ -30,6 +31,8 @@ export function Settings({ profile, targets, onChanged, onClose }: Props) {
   const today = localDate();
   const kcal = targetFor(targets, today) ?? 0;
   const protein = proteinFor(targets, today, profile);
+  const shownKcal = useCount(kcal);
+  const shownProtein = useCount(protein);
 
   useEffect(() => {
     if (view !== 'menu') return;
@@ -68,8 +71,8 @@ export function Settings({ profile, targets, onChanged, onClose }: Props) {
       <section className="stack">
         <h2>Daily targets</h2>
         <dl className="settings-targets">
-          <div className="settings-figure tone-lime"><dt><Sticker emoji="🔥" />Calories</dt><dd>{formatWhole(kcal)} <span>kcal</span></dd></div>
-          <div className="settings-figure tone-pink"><dt><Sticker emoji="🍗" />Protein</dt><dd>{formatWhole(protein)} <span>g</span></dd></div>
+          <div className="settings-figure tone-lime"><dt><Sticker emoji="🔥" />Calories</dt><dd>{formatWhole(shownKcal)} <span>kcal</span></dd></div>
+          <div className="settings-figure tone-pink"><dt><Sticker emoji="🍗" />Protein</dt><dd>{formatWhole(shownProtein)} <span>g</span></dd></div>
         </dl>
         <div role="status">{saved && <p className="settings-status done"><StatusIcon done />Saved. New targets apply from today, and earlier days keep theirs.</p>}</div>
         <div className="settings-actions">
@@ -97,6 +100,7 @@ function Backup({ onRestored }: { onRestored(): Promise<void> }) {
   // Read ahead of the tap: Safari only opens the share sheet straight from a tap.
   const [ready, setReady] = useState<string>();
   const [last, setLast] = useState(lastBackup);
+  const [lastAtOpening] = useState(last);
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
   const [pending, setPending] = useState<Extract<BackupResult, { ok: true }>>();
   const file = useRef<HTMLInputElement>(null);
@@ -155,7 +159,7 @@ function Backup({ onRestored }: { onRestored(): Promise<void> }) {
     <section className="stack">
       <div className="settings-title"><Sticker emoji="💾" tone="sky" /><h2>Backup</h2></div>
       <p>Your log is stored only on this phone. A backup is a file with your foods, log, body details and targets.</p>
-      <p className={last ? 'settings-status done' : 'settings-status'}>
+      <p key={last} className={`settings-status${last ? ' done' : ''}${last !== lastAtOpening ? ' fresh' : ''}`}>
         <StatusIcon done={Boolean(last)} />
         {last ? `Last backup: ${niceDate(last)}` : 'No backup made on this phone yet'}
       </p>

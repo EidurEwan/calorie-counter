@@ -69,11 +69,12 @@ export function Scanner({ ignore, onCode }: { ignore?: string; onCode(code: stri
       <div className="scan-view" hidden={problem !== undefined}>
         <video ref={videoRef} className="scan-video" playsInline muted aria-hidden="true" />
         {state === 'starting' && (
-          <svg viewBox="0 0 24 24" width="72" height="72" aria-hidden="true" className="icon scan-starting"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M8 8.5v7M12 8.5v7M16 8.5v7" /></svg>
+          <ScanIcon size={72} className="scan-starting" />
         )}
         {state === 'scanning' && (
           <div className="scan-guide" aria-hidden="true">
             <Corner /><Corner /><Corner /><Corner />
+            <span className="scan-line" />
           </div>
         )}
       </div>
@@ -92,6 +93,16 @@ export function Scanner({ ignore, onCode }: { ignore?: string; onCode(code: stri
         </p>
       )}
     </>
+  );
+}
+
+/** A barcode in a frame. The bars ripple while something is in progress. */
+export function ScanIcon({ size, className = '' }: { size: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" className={`icon scan-icon ${className}`}>
+      <path className="scan-marks" d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" />
+      <path className="scan-bar" d="M8 8.5v7" /><path className="scan-bar" d="M12 8.5v7" /><path className="scan-bar" d="M16 8.5v7" />
+    </svg>
   );
 }
 

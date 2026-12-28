@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import type { LogEntry } from '../types';
 import { NUTRIENTS, microTotals, type Nutrient } from '../lib/nutrients';
 import { Button, formatAmount, formatNutrient } from '../ui';
 import { Sticker, type Tone } from '../ui/Emoji';
+import { step } from '../ui/motion';
 
 const GROUPS: { group: Nutrient['group']; title: string; emoji: string; tone: Tone; hint?: string }[] = [
   { group: 'vitamin', title: 'Vitamins', emoji: '🍊', tone: 'lime' },
@@ -38,7 +39,7 @@ export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; 
         </p>
       </div>
 
-      {best > 0 && GROUPS.map(({ group, title: name, emoji, tone, hint }) => {
+      {best > 0 && GROUPS.map(({ group, title: name, emoji, tone, hint }, index) => {
         const members = NUTRIENTS.filter((n) => n.group === group);
         const missing = members.filter((n) => !totals[n.key]);
         // Gathered under the list, so the same words are not repeated on every row.
@@ -48,17 +49,17 @@ export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; 
           if (known !== undefined && known < best) partial.set(known, [...(partial.get(known) ?? []), n.label]);
         }
         return (
-          <section key={group} className={`nutrients-${group}`}>
+          <section key={group} className={`nutrients-${group} rise`} style={step(index)}>
             <div className="nutrient-heading"><Sticker emoji={emoji} tone={tone} /><h2>{name}</h2></div>
             {hint && <p className="hint">{hint}</p>}
             {missing.length < members.length && (
               <ul className="nutrient-list">
-                {members.map((n) => {
+                {members.map((n, row) => {
                   const total = totals[n.key];
                   if (!total) return null;
                   const share = Math.min(1, total.amount / n.reference);
                   return (
-                    <li key={n.key} className="nutrient">
+                    <li key={n.key} className="nutrient" style={{ '--row': row } as CSSProperties}>
                       <p>
                         <span className="nutrient-name">{n.label}{total.known < best && <span aria-hidden="true">*</span>}</span>{' '}
                         <strong className="nutrient-amount">{formatNutrient(total.amount)}</strong>{' '}
@@ -78,7 +79,7 @@ export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; 
         );
       })}
 
-      <p className="hint">
+      <p className="hint rise" style={step(best > 0 ? GROUPS.length : 0)}>
         Daily amounts are the averages for adults used on UK and EU food labels, plus the UK advice of 30 g of fibre.
         They are not personal goals, and needs differ with age, sex and pregnancy.
       </p>

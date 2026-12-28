@@ -7,9 +7,21 @@ import { nutritionWarning, scaleNutrition } from '../lib/calc';
 import { foodEmoji } from '../lib/emoji';
 import { Emoji, Sticker } from './Emoji';
 import { MicroList } from './MicroList';
+import { reducedMotion, useCount } from './motion';
 import { formatAmount, formatWhole, parseNumber, toInput } from './number';
 
 export { formatAmount, formatNutrient, formatWhole, parseNumber, toInput } from './number';
+
+/** Plays a short animation once. For answers to a tap that CSS can't restart by itself. */
+function play(el: Element | null | undefined, frames: Keyframe[], duration: number) {
+  if (!el || reducedMotion()) return;
+  el.animate?.(frames, { duration, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
+}
+
+/** A figure that counts to its new value. Keep it out of live regions. */
+export function Count({ value, from, format = formatWhole }: { value: number; from?: number; format?(n: number): string }) {
+  return <>{format(useCount(value, from))}</>;
+}
 
 type ButtonProps = ComponentProps<'button'> & { variant?: 'primary' | 'soft' | 'quiet' };
 
@@ -56,6 +68,8 @@ interface ChoiceProps<T extends string> {
 /** Radio group with native inputs. */
 export function Choice<T extends string>({ legend, hint, error, options, value, onChange, inline }: ChoiceProps<T>) {
   const id = useId();
+  // Only a choice made here is animated, not one that was already filled in.
+  const [picked, setPicked] = useState<T>();
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
   return (
     <fieldset className="choice" aria-describedby={describedBy || undefined}>
@@ -63,11 +77,11 @@ export function Choice<T extends string>({ legend, hint, error, options, value, 
       {hint && <p id={`${id}-hint`} className="hint">{hint}</p>}
       <div className={inline ? 'choice-options choice-inline' : 'choice-options'}>
         {options.map((o) => (
-          <label key={o.value} className="choice-option">
+          <label key={o.value} className={picked === o.value ? 'choice-option picked' : 'choice-option'}>
             <input
               type="radio" name={id} value={o.value} checked={value === o.value}
               aria-invalid={error ? true : undefined}
-              onChange={() => onChange(o.value)}
+              onChange={() => { setPicked(o.value); onChange(o.value); }}
             />
             {o.emoji && <Sticker emoji={o.emoji} />}
             <span>
@@ -88,11 +102,49 @@ interface SheetProps {
   onBack?(): void;
 }
 
+/** Longer than the leaving animation in base.css. */
+const LEAVE_MS = 240;
+
+/**
+ * Callers unmount a sheet at once, so a lifeless copy slides away in its place.
+ * Call while the sheet is still on the page.
+ */
+function leaveCopy(dialog: HTMLDialogElement) {
+  if (reducedMotion() || document.visibilityState === 'hidden') return;
+  const { scrollTop } = dialog;
+  // Closed while still opening: carry on from there.
+  const { transform } = getComputedStyle(dialog);
+  queueMicrotask(() => {
+    // Still on the page: React only re-ran the effect (Strict Mode).
+    if (dialog.isConnected) return;
+    const sheet = document.createElement('div');
+    sheet.className = dialog.className;
+    sheet.style.cssText = dialog.style.cssText;
+    sheet.style.setProperty('--from', transform === 'none' ? 'translateY(0)' : transform);
+    sheet.append(...dialog.cloneNode(true).childNodes);
+    for (const el of sheet.querySelectorAll('[id], [name], [for]')) {
+      for (const name of ['id', 'name', 'for']) el.removeAttribute(name);
+    }
+    const copy = document.createElement('div');
+    copy.className = 'sheet-leaving';
+    copy.inert = true;
+    copy.setAttribute('aria-hidden', 'true');
+    copy.append(sheet);
+    document.body.append(copy);
+    sheet.scrollTop = scrollTop;
+    // A timer, not animationend, which never comes if the animation doesn't run.
+    setTimeout(() => copy.remove(), LEAVE_MS);
+  });
+}
+
 /** Modal bottom sheet on the native dialog: traps focus, closes on Escape, returns focus on exit. */
 export function Sheet({ title, onClose, onBack, children }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const pressedBackdrop = useRef(false);
+  const content = useRef<HTMLDivElement>(null);
+  const shownTitle = useRef(title);
+  const goingBack = useRef(false);
   const titleId = useId();
 
   useLayoutEffect(() => {
@@ -100,8 +152,21 @@ export function Sheet({ title, onClose, onBack, children }: SheetProps) {
     if (!dialog) return;
     dialog.showModal();
     heading.current?.focus({ preventScroll: true });
-    return () => dialog.close();
+    return () => {
+      leaveCopy(dialog);
+      dialog.close();
+    };
   }, []);
+
+  // A new step slides in from the side it lies on. The search step only fades, so its box never moves.
+  useLayoutEffect(() => {
+    if (shownTitle.current === title) return;
+    shownTitle.current = title;
+    const side = goingBack.current ? -16 : 16;
+    goingBack.current = false;
+    const still = content.current?.querySelector('.food-search');
+    play(content.current, [{ opacity: 0, transform: still ? 'none' : `translateX(${side}px)` }, { opacity: 1, transform: 'none' }], 240);
+  }, [title]);
 
   // When a step inside the sheet changes, its focused button is gone. Move focus to the new title.
   useEffect(() => {
@@ -149,11 +214,11 @@ export function Sheet({ title, onClose, onBack, children }: SheetProps) {
     >
       <div className="sheet-body">
         <header className="sheet-head">
-          {onBack && <Button variant="quiet" className="sheet-back" onClick={onBack}>Back</Button>}
+          {onBack && <Button variant="quiet" className="sheet-back" onClick={() => { goingBack.current = true; onBack(); }}>Back</Button>}
           <h2 id={titleId} ref={heading} tabIndex={-1}>{title}</h2>
           <Button variant="quiet" className="sheet-close" onClick={onClose}>Close</Button>
         </header>
-        {children}
+        <div ref={content}>{children}</div>
       </div>
     </dialog>
   );
@@ -171,7 +236,13 @@ export function NutritionLine({ nutrition, food }: { nutrition: Nutrition; food?
     const grams = nutrition[m.key];
     return grams === undefined ? [] : [{ ...m, grams }];
   });
-  const kcal = <p className="nutrition-kcal" aria-live="polite"><strong>{formatWhole(nutrition.kcal)}</strong> kcal</p>;
+  // Screen readers get the real figure once, not every step of the count.
+  const kcal = (
+    <p className="nutrition-kcal">
+      <span aria-hidden="true"><strong><Count value={nutrition.kcal} /></strong> kcal</span>
+      <span className="sr-only" aria-live="polite">{formatWhole(nutrition.kcal)} kcal</span>
+    </p>
+  );
   return (
     <div className={food === undefined ? 'nutrition' : 'nutrition nutrition-large'}>
       {food === undefined ? kcal : (
@@ -182,7 +253,7 @@ export function NutritionLine({ nutrition, food }: { nutrition: Nutrition; food?
           {macros.map(({ key, name, emoji, tone, grams }) => (
             <div key={key} className={`tone-${tone}`}>
               <dt><Sticker emoji={emoji} size="sm" />{name}</dt>
-              <dd>{formatAmount(grams)} g</dd>
+              <dd><Count value={grams} format={formatAmount} /> g</dd>
             </div>
           ))}
         </dl>
@@ -194,6 +265,7 @@ export function NutritionLine({ nutrition, food }: { nutrition: Nutrition; food?
 /** Calls onChange(0) while the field is empty or not a number, so callers disable saving when amount is 0. */
 export function PortionPicker({ food, amount, onChange }: { food: Food; amount: number; onChange(n: number): void }) {
   const [text, setText] = useState(() => (amount > 0 ? toInput(amount) : ''));
+  const root = useRef<HTMLDivElement>(null);
 
   // Follow changes made by the parent, without rewriting what is being typed.
   useEffect(() => {
@@ -215,7 +287,7 @@ export function PortionPicker({ food, amount, onChange }: { food: Food; amount: 
 
   const invalid = text.trim() !== '' && !((parseNumber(text) ?? 0) > 0);
   return (
-    <div className="stack">
+    <div className="stack" ref={root}>
       <NutritionLine nutrition={scaleNutrition(food.per100, amount)} food={food.name} />
       <Field
         label="Amount" suffix={food.unit} inputMode="decimal" value={text}
@@ -231,7 +303,13 @@ export function PortionPicker({ food, amount, onChange }: { food: Food; amount: 
         {shortcuts.map((s) => (
           <button
             key={s.label} type="button" className="shortcut" aria-pressed={amount === s.value}
-            onClick={() => { setText(toInput(s.value)); onChange(s.value); }}
+            onClick={() => {
+              setText(toInput(s.value));
+              onChange(s.value);
+              play(root.current?.querySelector('.nutrition-lead .emoji'), [
+                {}, { transform: 'scale(1.14) rotate(-5deg)', offset: 0.35 }, {},
+              ], 320);
+            }}
           >
             {s.label}
           </button>
@@ -265,9 +343,17 @@ export function useSave() {
   return { busy, error, run };
 }
 
-/** Moves focus to the first field with an error, once React has rendered it. */
+/** Moves focus to the first field with an error, once React has rendered it, and gives each one a small nudge. */
 export function focusFirstError(form: HTMLElement) {
-  requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+  requestAnimationFrame(() => {
+    const invalid = [...form.querySelectorAll<HTMLElement>('[aria-invalid="true"]')];
+    invalid[0]?.focus();
+    // The options of one choice share a message.
+    const marks = new Set(invalid.map((el) => el.closest('.field-box') ?? el.closest('.choice')?.querySelector('.error-text')));
+    for (const mark of marks) {
+      play(mark, [0, -5, 4, -2, 0].map((x) => ({ transform: `translateX(${x}px)` })), 280);
+    }
+  });
 }
 
 interface FoodFormProps {

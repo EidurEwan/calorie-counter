@@ -1,6 +1,6 @@
-interface Props { current: 'today' | 'calendar'; onToday(): void; onCalendar(): void; onAdd(): void }
+interface Props { current: 'today' | 'calendar'; /** The add sheet is open. */ adding: boolean; onToday(): void; onCalendar(): void; onAdd(): void }
 
-export function NavBar({ current, onToday, onCalendar, onAdd }: Props) {
+export function NavBar({ current, adding, onToday, onCalendar, onAdd }: Props) {
   return (
     <nav className="nav-bar" aria-label="Main">
       <div>
@@ -12,7 +12,7 @@ export function NavBar({ current, onToday, onCalendar, onAdd }: Props) {
           </span>
           Today
         </button>
-        <button type="button" className="nav-add" aria-label="Add food or exercise" aria-haspopup="dialog" onClick={onAdd}>
+        <button type="button" className={adding ? 'nav-add nav-add-open' : 'nav-add'} aria-label="Add food or exercise" aria-haspopup="dialog" onClick={onAdd}>
           <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" className="icon"><path d="M12 5v14M5 12h14" /></svg>
         </button>
         <button type="button" className="nav-tab" aria-current={current === 'calendar' ? 'page' : undefined} onClick={onCalendar}>

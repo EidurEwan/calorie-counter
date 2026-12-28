@@ -26,7 +26,7 @@ export function App() {
 
   switch (state.status) {
     case 'loading':
-      return <main className="page page-message" aria-busy="true"><p className="hint">Opening your log</p></main>;
+      return <main className="page page-message" aria-busy="true"><p className="hint loading-note">Opening your log</p></main>;
     case 'failed':
       return (
         <main className="page page-message">

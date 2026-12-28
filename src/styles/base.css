@@ -72,10 +72,14 @@ h1:focus, h2:focus { outline: none; }
 .tone-lilac { background: var(--lilac); }
 .tone-sky { background: var(--sky); }
 
+/* Read out, not shown. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 .stack { display: grid; gap: 1.25rem; }
 .stack-tight { display: grid; gap: 0.5rem; }
 .hint { color: var(--muted); font-size: 0.875rem; }
-.error-text { color: var(--error); font-size: 0.875rem; font-weight: 500; }
+.error-text { color: var(--error); font-size: 0.875rem; font-weight: 500; animation: fade 0.2s ease-out backwards; }
+[role='status'] > .notice { animation: rise var(--time-enter) var(--ease-out) backwards; }
 .notice {
   padding: 0.875rem 1rem;
   border-radius: var(--radius);
@@ -87,6 +91,10 @@ h1:focus, h2:focus { outline: none; }
 /* An empty live region stays in the page for screen readers, without adding a gap. */
 .stack > [role='status']:empty { position: absolute; }
 
+/* Press: down at once, back up with a little spring. */
+.btn, .choice-option, .shortcut { transition: transform 0.25s var(--ease-pop), background-color 0.15s ease-out, border-color 0.15s ease-out; }
+.btn:active, .choice-option:active, .shortcut:active { transform: scale(0.96); transition-duration: var(--time-press); transition-timing-function: var(--ease-out); }
+
 /* Buttons: flat pills. The radius is half the usual height, so a label on two lines keeps its shape. */
 .btn {
   min-height: 48px;
@@ -97,12 +105,10 @@ h1:focus, h2:focus { outline: none; }
   font-weight: 500;
   line-height: 1.35;
   cursor: pointer;
-  transition: transform 0.12s ease-out, background-color 0.12s ease-out;
 }
 .btn-primary { min-height: 56px; background: var(--accent); color: var(--accent-text); font-weight: 600; }
 .btn-soft { min-height: 52px; border-color: var(--edge); background: var(--surface); }
 .btn-quiet { min-height: 44px; padding-inline: 0.75rem; color: var(--accent); }
-.btn:active { transform: scale(0.97); }
 .btn-primary:active { background: var(--accent-deep); }
 .btn-soft:active { background: var(--well); }
 .btn-quiet:active { background: color-mix(in srgb, currentColor 12%, transparent); }
@@ -169,11 +175,9 @@ h1:focus, h2:focus { outline: none; }
   font-weight: 500;
   line-height: 1.35;
   cursor: pointer;
-  transition: transform 0.12s ease-out, background-color 0.12s ease-out;
 }
 .choice-option:has(.sticker) { padding-left: 0.75rem; border-radius: 26px; }
 .choice-option > span:last-child { flex: 1; min-width: 0; }
-.choice-option:active { transform: scale(0.97); }
 .choice-option:has([aria-invalid='true']) { border-color: var(--error); }
 .choice-option:has(input:checked) { background: var(--lime); }
 .choice-option:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -194,6 +198,10 @@ h1:focus, h2:focus { outline: none; }
   border-color: var(--accent);
   background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22' fill='none' stroke='white' stroke-width='2.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 11.5 3.25 3.25L16 8'/%3E%3C/svg%3E") center / 22px no-repeat;
 }
+/* Chosen just now: the tick pops in and the sticker answers. */
+.picked input:checked { animation: tick 0.32s var(--ease-pop); }
+.picked:has(input:checked) .sticker { animation: wiggle 0.4s var(--ease-out); }
+@keyframes tick { from { transform: scale(0.5); } }
 .choice-detail { display: block; margin-top: 0.125rem; color: var(--muted); font-size: 0.875rem; font-weight: 400; line-height: 1.4; }
 .choice-option:has(input:checked) .choice-detail { color: var(--text); }
 
@@ -218,9 +226,23 @@ h1:focus, h2:focus { outline: none; }
 }
 /* Results come and go while typing. One fixed height keeps the search box still. */
 .sheet:has(.food-search) { height: var(--tallest); }
-.sheet::backdrop { background: rgb(23 33 27 / 0.55); }
-.sheet[open] { animation: sheet-in 0.22s cubic-bezier(0.2, 0.8, 0.3, 1); }
-@keyframes sheet-in { from { transform: translateY(2.5rem); opacity: 0; } }
+.sheet::backdrop, .sheet-leaving::before { background: rgb(23 33 27 / 0.55); }
+.sheet[open] { animation: sheet-in var(--time-enter) var(--ease-out); }
+/* No variables here: older Safari doesn't pass them on to a backdrop. */
+.sheet[open]::backdrop { animation: fade 0.25s ease-out; }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+
+/* The copy a closed sheet leaves behind for a moment. See leaveCopy() in ui/index.tsx. */
+.sheet-leaving { position: fixed; inset: 0; z-index: 100; overflow: hidden; pointer-events: none; }
+.sheet-leaving::before { content: ''; position: absolute; inset: 0; opacity: 0; animation: backdrop-out var(--time-leave) linear; }
+.sheet-leaving * , .sheet-leaving *::before, .sheet-leaving *::after { animation: none !important; transition: none !important; }
+.sheet-leaving > .sheet {
+  transform: translateY(calc(100% + var(--keyboard)));
+  animation: sheet-out var(--time-leave) var(--ease-in) !important;
+}
+@keyframes sheet-out { from { transform: var(--from); } }
+@keyframes backdrop-out { from { opacity: 1; } }
+
 .sheet-body { padding: 0 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); }
 /* Runs edge to edge, so what scrolls under it is fully covered. */
 .sheet-head {
@@ -265,9 +287,7 @@ h1:focus, h2:focus { outline: none; }
   line-height: 1.35;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.12s ease-out, background-color 0.12s ease-out;
 }
-.shortcut:active { transform: scale(0.97); }
 .shortcut[aria-pressed='true'] { border-color: var(--accent); background: var(--lime); }
 
 /* Calories and macros. Compact by itself, a large sticker block when it is given the food. */
@@ -288,8 +308,7 @@ h1:focus, h2:focus { outline: none; }
   padding: 1.125rem;
   border-radius: var(--radius-lg);
 }
-.nutrition-lead .sticker { animation: food-pop 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
-@keyframes food-pop { from { transform: scale(0.8); } }
+.nutrition-lead .sticker { animation: pop 0.36s 0.08s var(--ease-pop) backwards; }
 .nutrition-lead .nutrition-kcal { font-size: 1.125rem; font-weight: 500; }
 .nutrition-lead strong { display: block; font-size: 3.75rem; line-height: 1; letter-spacing: -0.04em; }
 .nutrition-large .macros > div { padding: 0.75rem; border-radius: 24px; }
@@ -310,7 +329,7 @@ h1:focus, h2:focus { outline: none; }
   cursor: pointer;
 }
 .disclosure-summary::-webkit-details-marker { display: none; }
-.disclosure-summary .icon { flex: none; transition: transform 0.2s ease-out; }
+.disclosure-summary .icon { flex: none; transition: transform 0.25s var(--ease-pop); }
 .disclosure[open] > .disclosure-summary .icon { transform: rotate(180deg); }
 
 .icon { display: block; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }

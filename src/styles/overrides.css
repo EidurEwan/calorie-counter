@@ -3,6 +3,11 @@
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  /* On their own, so a browser that doesn't know one still applies the rest. */
+  *::backdrop { animation: none !important; transition: none !important; }
+  *::details-content { animation: none !important; transition: none !important; }
+  /* Never shown in this case, but it must not sit over the page either. */
+  .sheet-leaving, .sheet-leaving > .sheet { display: none; animation: none !important; }
 }
 @media (forced-colors: active) {
   .btn, .shortcut { border-color: ButtonText; }

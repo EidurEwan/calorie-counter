@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import type { Food, NewFood } from '../types';
 import { barcodeProblem, isShopCode, normalizeBarcode } from '../lib/barcode';
 import { nutritionWarning, scaleNutrition } from '../lib/calc';
@@ -7,7 +7,8 @@ import { foodEmoji } from '../lib/emoji';
 import { lookupBarcode } from '../lib/lookup';
 import { Button, Field, FoodForm, formatWhole, parseNumber, PortionPicker, Sheet, toInput } from '../ui';
 import { Sticker } from '../ui/Emoji';
-import { Scanner } from './Scanner';
+import { reducedMotion, step as order, useCount } from '../ui/motion';
+import { ScanIcon, Scanner } from './Scanner';
 import './scan.css';
 
 type Step =
@@ -16,7 +17,8 @@ type Step =
   | { kind: 'looking'; code: string }
   | { kind: 'offline'; code: string }
   | { kind: 'form'; code: string; reason: 'missing' | 'incomplete' | 'offline'; initial: Partial<NewFood> }
-  | { kind: 'portion'; food: Food; amount: number }
+  /** `caught` when a code has just led here, which the frame marks confirm. */
+  | { kind: 'portion'; food: Food; amount: number; caught?: boolean }
   | { kind: 'edit'; food: Food; amount: number }
   | { kind: 'review' };
 
@@ -64,6 +66,8 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
   const saving = useRef(false);
   const nextKey = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  /** The group total last shown, so the next one counts on from it. */
+  const shownTotal = useRef(0);
 
   useEffect(() => () => lookup.current?.abort(), []);
   useEffect(() => { heading.current?.focus(); }, [step.kind]);
@@ -86,12 +90,12 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
     // A device database that cannot be read should not stop an online lookup.
     const known = await getFoodByBarcode(code).catch(() => undefined);
     if (ctrl.signal.aborted) return;
-    if (known) return go({ kind: 'portion', food: known, amount: defaultAmount(known) });
+    if (known) return go({ kind: 'portion', food: known, amount: defaultAmount(known), caught: true });
     const result = await lookupBarcode(code, ctrl.signal).catch(() => ({ status: 'offline' }) as const);
     if (ctrl.signal.aborted) return;
     if (result.status === 'found') {
       const food = asDraft(result.food);
-      go({ kind: 'portion', food, amount: defaultAmount(food) });
+      go({ kind: 'portion', food, amount: defaultAmount(food), caught: true });
     } else if (result.status === 'offline') {
       go({ kind: 'offline', code });
     } else {
@@ -160,7 +164,10 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
   function remove(key: number) {
     const rest = items.filter((i) => i.key !== key);
     setItems(rest);
-    if (rest.length === 0) backToScan();
+    if (rest.length === 0) {
+      shownTotal.current = 0;
+      backToScan();
+    }
   }
 
   const unlogged = items.length > 0 || step.kind === 'portion' || step.kind === 'edit' || step.kind === 'form';
@@ -179,11 +186,11 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
 
   const errorLine = error && <p className="scan-error" role="alert">{error}</p>;
 
-  /** Every step is a block of colour with the title, then white. `plain` keeps the top white, for steps that bring their own block. */
+  /** Every step is a block of colour with the title, then white. `plain` keeps the top white, for steps that bring their own block. The columns are keyed, so each step's content arrives while the colour stays put. */
   const screen = (title: string, top: ReactNode, rest: ReactNode, plain = false) => (
     <div className={plain ? 'scan-inner scan-plain' : 'scan-inner'}>
       <div className="scan-block">
-        <div className="scan-column">
+        <div key={step.kind} className="scan-column">
           <div className="scan-top">
             <h2 ref={heading} tabIndex={-1} className="scan-title">{title}</h2>
             <Button variant="quiet" className="scan-close" disabled={busy} onClick={close}>Close</Button>
@@ -192,7 +199,7 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
         </div>
       </div>
       <div className="scan-rest">
-        <div className="scan-column">{rest}</div>
+        <div key={step.kind} className="scan-column">{rest}</div>
       </div>
     </div>
   );
@@ -205,7 +212,9 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
           !asking && <Scanner ignore={ignore} onCode={find} />,
           <div className="scan-actions">
             {items.length > 0 && (
-              <Button variant="primary" onClick={() => go({ kind: 'review' })}>Review {count}, {kcalText(groupKcal)}</Button>
+              <Button variant="primary" aria-label={`Review ${count}, ${kcalText(groupKcal)}`} onClick={() => go({ kind: 'review' })}>
+                Review {count}, <RunningTotal kcal={groupKcal} shown={shownTotal} /> kcal
+              </Button>
             )}
             <Button variant="soft" onClick={() => go({ kind: 'manual' })}>Enter the number</Button>
           </div>,
@@ -217,7 +226,7 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
           'Looking it up',
           <div className="scan-moment">
             <span className="scan-disc">
-              <svg viewBox="0 0 24 24" width="56" height="56" aria-hidden="true" className="icon"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M8 8.5v7M12 8.5v7M16 8.5v7" /></svg>
+              <ScanIcon size={56} />
             </span>
             <p role="status">Finding {step.code}…</p>
           </div>,
@@ -285,7 +294,9 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
           food.name,
           food.brand && <p className="scan-brand">{food.brand}</p>,
           <>
-            <PortionPicker food={food} amount={amount} onChange={(n) => setStep({ ...step, amount: n })} />
+            <div className={step.caught ? 'scan-caught' : undefined}>
+              <PortionPicker food={food} amount={amount} onChange={(n) => setStep({ ...step, amount: n })} />
+            </div>
             {warning && <p className="scan-note">{warning}</p>}
             {errorLine}
             <div className="scan-actions">
@@ -294,7 +305,7 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
               </Button>
               <Button variant="soft" disabled={blocked} onClick={() => confirmPortion(food, amount, 'scan')}>Scan another</Button>
               <div className="scan-minor">
-                <Button variant="quiet" disabled={busy} onClick={() => go({ ...step, kind: 'edit' })}>Edit details</Button>
+                <Button variant="quiet" disabled={busy} onClick={() => go({ kind: 'edit', food, amount })}>Edit details</Button>
                 <Button variant="quiet" disabled={busy} onClick={() => backToScan(food.barcode)}>Skip this item</Button>
               </div>
             </div>
@@ -306,14 +317,14 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
       case 'review':
         return screen(
           `Review ${count}`,
-          <p className="scan-total"><span>Total</span><span><strong>{formatWhole(groupKcal)}</strong> kcal</span></p>,
+          <p className="scan-total"><span>Total</span><span><strong><RunningTotal kcal={groupKcal} shown={shownTotal} /></strong> kcal</span></p>,
           <>
             <ul className="scan-list">
-              {items.map((item) => {
+              {items.map((item, index) => {
                 const amount = parseAmount(item.text);
                 const ok = isAmount(amount);
                 return (
-                  <li key={item.key} className="scan-item">
+                  <li key={item.key} className="scan-item" style={order(index)}>
                     <Sticker emoji={foodEmoji(item.food.name)} size="sm" />
                     <div className="scan-item-head">
                       <span>{item.food.name}</span>
@@ -333,7 +344,10 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
                           setItems((list) => list.map((i) => (i.key === item.key ? { ...i, text } : i)));
                         }}
                       />
-                      <Button variant="quiet" disabled={busy} aria-label={`Remove ${item.food.name}`} onClick={() => remove(item.key)}>
+                      <Button
+                        variant="quiet" disabled={busy} aria-label={`Remove ${item.food.name}`}
+                        onClick={(e) => { peel(e.currentTarget.closest('li')); remove(item.key); }}
+                      >
                         Remove
                       </Button>
                     </div>
@@ -365,6 +379,49 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
       )}
     </div>
   );
+}
+
+function RunningTotal({ kcal, shown }: { kcal: number; shown: RefObject<number> }) {
+  const counted = useCount(kcal, shown.current);
+  useEffect(() => { shown.current = kcal; }, [kcal, shown]);
+  return <>{formatWhole(counted)}</>;
+}
+
+/**
+ * Peels a copy of the row away while the real one is removed at once, and slides what follows up into the gap.
+ * Call it just before the removal: everything is measured now and first drawn with the row already gone.
+ */
+function peel(row: HTMLElement | null) {
+  const list = row?.parentElement;
+  if (!row || !list || reducedMotion()) return;
+  const copy = row.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+  copy.classList.add('scan-peel');
+  copy.style.top = `${row.offsetTop}px`;
+  copy.style.height = `${row.offsetHeight}px`;
+  // The first row has no line or space above it, which its position in the list decides.
+  const { paddingTop, borderTopWidth } = getComputedStyle(row);
+  copy.style.paddingTop = paddingTop;
+  copy.style.borderTopWidth = borderTopWidth;
+  copy.inert = true;
+  copy.setAttribute('aria-hidden', 'true');
+  copy.addEventListener('animationend', (e) => { if (e.target === copy) copy.remove(); });
+
+  const next = row.nextElementSibling;
+  // Between the stickers, because the next row loses that space when it becomes the first.
+  const top = (el: Element) => (el.querySelector('.sticker') ?? el).getBoundingClientRect().top;
+  const gap = next ? top(next) - top(row) : row.offsetHeight;
+  for (const start of [next, list.nextElementSibling]) {
+    for (let el = start; el; el = el.nextElementSibling) {
+      if (el.classList.contains('scan-peel')) continue;
+      // Starts once the copy has mostly gone, so the two do not overlap.
+      el.animate(
+        [{ transform: `translateY(${gap}px)` }, { transform: 'none' }],
+        { duration: 220, delay: 90, fill: 'backwards', easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
+      );
+    }
+  }
+  list.append(copy);
 }
 
 function ManualEntry({ onCode, onBack }: { onCode(code: string): void; onBack(): void }) {

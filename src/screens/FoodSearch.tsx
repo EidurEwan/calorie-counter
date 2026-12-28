@@ -34,6 +34,8 @@ export function FoodSearch({ query, onQuery, onPick }: Props) {
   // The stored copy remembers the amount used last time.
   const pick = async (food: Food) => onPick((await getFood(food.id).catch(() => undefined)) ?? food);
   const typed = asked.trim().length > 0;
+  // Coming back from a food, the results are simply there again.
+  const [resumed] = useState(typed);
 
   return (
     <div className="stack food-search">
@@ -60,15 +62,20 @@ export function FoodSearch({ query, onQuery, onPick }: Props) {
           <p>Best for everyday foods. For packaged products, scanning the barcode is more exact.</p>
         </div>
       )}
-      {mine.length > 0 && <Results title="Foods you’ve used" foods={mine} onPick={pick} />}
-      {found.length > 0 && <Results title="Everyday foods" foods={found} onPick={pick} />}
-      {typed && Array.isArray(index) && mine.length + found.length === 0 && (
-        <div className="food-state">
-          <Sticker emoji="🍽️" tone="lilac" size="xl" />
-          <p role="status"><strong>No match.</strong> Try fewer words, or go back and choose New food.</p>
+      {/* Stays mounted for as long as something is typed, so its fade plays only after an empty box. */}
+      {typed && (
+        <div className={resumed ? 'stack' : 'stack food-results'}>
+          {mine.length > 0 && <Results title="Foods you’ve used" foods={mine} onPick={pick} />}
+          {found.length > 0 && <Results title="Everyday foods" foods={found} onPick={pick} />}
+          {Array.isArray(index) && mine.length + found.length === 0 && (
+            <div className="food-state">
+              <Sticker emoji="🍽️" tone="lilac" size="xl" />
+              <p role="status"><strong>No match.</strong> Try fewer words, or go back and choose New food.</p>
+            </div>
+          )}
+          {found.length > 0 && <p className="hint">Everyday foods come from USDA FoodData Central.</p>}
         </div>
       )}
-      {found.length > 0 && <p className="hint">Everyday foods come from USDA FoodData Central.</p>}
     </div>
   );
 }

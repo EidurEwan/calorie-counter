@@ -32,6 +32,22 @@ body:has(.settings) { --top-color: var(--sky); }
 .setup .setup-result-main input { min-height: 92px; font-size: 3.75rem; letter-spacing: -0.04em; }
 .setup .setup-result ~ .button-row { margin-top: 0.75rem; }
 
+/* Blocks under the colour rise in turn, and each sticker lands with its own block. */
+.setup > form > *, .settings > section:first-of-type > *, .settings > section + section {
+  animation: rise var(--time-enter) calc(var(--i, 0) * var(--stagger)) var(--ease-out) backwards;
+}
+.setup > form > :nth-child(2), .settings > section > :nth-child(2) { --i: 1; }
+.setup > form > :nth-child(3), .settings > section > :nth-child(3) { --i: 2; }
+.setup > form > :nth-child(n + 4), .settings > section > :nth-child(4) { --i: 3; }
+.settings > section + section { --i: 4; }
+.setup-intro .sticker, .settings-opening .sticker, .settings-figure .sticker, .figure-block > label .sticker {
+  animation: pop 0.36s calc(0.08s + var(--i, 0) * var(--stagger)) var(--ease-pop) backwards;
+}
+/* Something was just saved or backed up. */
+.settings [role='status'] > p, .settings-status.fresh { animation: confirm 0.3s var(--ease-pop) backwards; }
+.settings [role='status'] .icon, .settings-status.fresh .icon { animation: pop 0.36s 0.12s var(--ease-pop) backwards; }
+@keyframes confirm { from { transform: scale(0.94); opacity: 0; } }
+
 /* Settings */
 .settings { display: grid; gap: 2rem; align-content: start; }
 .settings h1 { font-size: 2.25rem; line-height: 1.1; letter-spacing: -0.03em; }
@@ -70,6 +86,8 @@ body:has(.settings) { --top-color: var(--sky); }
 .rows dd { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
 .more-nutrients { padding-inline: 1rem; border: 0; border-radius: 24px; background: var(--lilac-soft); }
 .more-nutrients .rows { padding-bottom: 0.5rem; }
+.more-nutrients[open] > .rows { animation: unfold 0.25s var(--ease-out); }
+@keyframes unfold { from { transform: translateY(-10px); opacity: 0; } }
 .more-nutrients .rows > div { border-top: 2px solid var(--lilac); }
 .more-nutrients .rows dt { color: var(--text); }
 
