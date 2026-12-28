@@ -7,7 +7,8 @@ import { nutritionWarning, scaleNutrition } from '../lib/calc';
 import { foodEmoji } from '../lib/emoji';
 import { DayBudget } from './DayBudget';
 import { Emoji, Sticker } from './Emoji';
-import { Fused, Goo, useSize } from './Goo';
+import { Flow, Fused, Goo, useSize } from './Goo';
+import { splash } from './liquid';
 import { capsule, circle, melt, roundRect } from './metaballs';
 import { MicroList } from './MicroList';
 import { reducedMotion, useCount } from './motion';
@@ -90,6 +91,7 @@ export function Choice<T extends string>({ legend, hint, error, options, value, 
       <legend>{legend}</legend>
       {hint && <p id={`${id}-hint`} className="hint">{hint}</p>}
       <div className={inline ? 'choice-options choice-inline' : 'choice-options'}>
+        <Flow active={value ?? ''} selector=".choice-option:has(input:checked)" fill="var(--main)" radius={26} />
         {options.map((o) => (
           <label key={o.value} className={picked === o.value ? 'choice-option picked' : 'choice-option'}>
             <input
@@ -369,6 +371,21 @@ export function PortionPicker({ food, amount, onChange }: { food: Food; amount: 
   const id = useId();
   const invalid = text.trim() !== '' && !((parseNumber(text) ?? 0) > 0);
   const hint = food.serving ? `One serving is ${formatAmount(food.serving)} ${food.unit}` : undefined;
+  /** A drop goes up from the tapped amount into the food's ball. */
+  const flying = useRef<() => void>(undefined);
+  useEffect(() => () => flying.current?.(), []);
+  const feed = (from: HTMLElement) => {
+    const ball = root.current?.querySelector('.nutrition-lead > .food-ball')?.getBoundingClientRect();
+    if (!ball || ball.bottom < 0) return;
+    const b = from.getBoundingClientRect();
+    flying.current?.();
+    flying.current = splash(
+      { x: b.left + b.width / 2, y: b.top + 6 }, { x: ball.left + ball.width / 2, y: ball.bottom + 2 }, 'var(--main)',
+      { r: 13, ms: 420, host: root.current?.closest('dialog') ?? document.body },
+    );
+  };
+  const [pressed, setPressed] = useState({ side: 0, times: 0 });
+  const nudge = (side: number) => setPressed((p) => ({ side, times: p.times + 1 }));
   const set = (value: number) => { setText(toInput(value)); onChange(value); };
   return (
     <div className="stack" ref={root}>
@@ -376,10 +393,14 @@ export function PortionPicker({ food, amount, onChange }: { food: Food; amount: 
       <div className="stepper-field">
         <div className="stepper">
           <Goo
-            fill="var(--main-pale)" k={34}
-            shapes={(w, h) => [circle(h / 2, h / 2, h / 2 - 1), circle(w - h / 2, h / 2, h / 2 - 1), roundRect(h + 24, 4, w - 2 * h - 48, h - 8, 28), capsule(h / 2, h / 2, w - h / 2, h / 2, 6)]}
+            fill="var(--main-pale)" k={34} deps={[pressed.side]} run={{ key: pressed.times, ms: 380 }}
+            shapes={(w, h, t, first) => {
+              // The pressed end leans towards the amount and swings back.
+              const lean = (side: number) => (!first && pressed.side === side ? 13 * Math.sin(Math.PI * t) * (1 - t) : 0);
+              return [circle(h / 2 + lean(-1), h / 2, h / 2 - 1), circle(w - h / 2 - lean(1), h / 2, h / 2 - 1), roundRect(h + 24, 4, w - 2 * h - 48, h - 8, 28), capsule(h / 2, h / 2, w - h / 2, h / 2, 6)];
+            }}
           />
-          <Button className="stepper-btn" aria-label={`${STEP} ${food.unit} less`} disabled={amount <= 1} onClick={() => set(Math.max(1, toHundredths(amount - STEP)))}>
+          <Button className="stepper-btn" aria-label={`${STEP} ${food.unit} less`} disabled={amount <= 1} onClick={() => { nudge(-1); set(Math.max(1, toHundredths(amount - STEP))); }}>
             <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" className="icon"><path d="M5 12h14" /></svg>
           </Button>
           <label className="stepper-amount">
@@ -396,7 +417,7 @@ export function PortionPicker({ food, amount, onChange }: { food: Food; amount: 
             />
             <span id={`${id}-unit`}>{food.unit}</span>
           </label>
-          <Button className="stepper-btn" aria-label={`${STEP} ${food.unit} more`} onClick={() => set(toHundredths(amount + STEP))}>
+          <Button className="stepper-btn" aria-label={`${STEP} ${food.unit} more`} onClick={() => { nudge(1); set(toHundredths(amount + STEP)); }}>
             <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" className="icon"><path d="M12 5v14M5 12h14" /></svg>
           </Button>
         </div>
@@ -404,10 +425,12 @@ export function PortionPicker({ food, amount, onChange }: { food: Food; amount: 
         {invalid && <p id={`${id}-error`} className="error-text">Enter an amount above 0</p>}
       </div>
       <div className="shortcuts" role="group" aria-label="Common amounts">
+        <Flow active={shortcuts.find((s) => s.value === amount)?.label ?? ''} selector="[aria-pressed='true']" fill="var(--main)" radius={22} />
         {shortcuts.map((s) => (
           <button
             key={s.label} type="button" className="shortcut" aria-pressed={amount === s.value}
-            onClick={() => {
+            onClick={(e) => {
+              if (amount !== s.value) feed(e.currentTarget);
               set(s.value);
               play(root.current?.querySelector('.nutrition-lead > .food-ball .emoji'), [
                 {}, { transform: 'scale(1.14) rotate(-5deg)', offset: 0.35 }, {},

@@ -8,7 +8,9 @@ import { Button, FoodForm, PortionPicker, Sheet, formatAmount, formatWhole, useS
 import { DayBudget } from '../ui/DayBudget';
 import { Sticker } from '../ui/Emoji';
 import { Fused, Goo } from '../ui/Goo';
+import { mix, part } from '../ui/liquid';
 import { roundRect } from '../ui/metaballs';
+import { popOut } from '../ui/motion';
 import { step } from '../ui/motion';
 import { CaloriesForm } from './CaloriesForm';
 import { FoodSearch, ListLoading } from './FoodSearch';
@@ -115,7 +117,11 @@ export function AddSheet({ title, onScan, onClose, onLogged, at }: AddSheetProps
               <Button className="add-block" onClick={() => setView({ name: 'exercise' })}><Sticker emoji="💪" />Exercise</Button>
             </Fused>
             <div className="add-find">
-              <Goo fill="var(--accent)" k={28} shapes={(w, h) => [roundRect(0, 2, w - SCAN_WIDTH - 10, h - 4, 30), roundRect(w - SCAN_WIDTH, 0, SCAN_WIDTH, h, 32)]} />
+              <Goo fill="var(--accent)" k={28} run={{ key: 'in', ms: 520 }} shapes={(w, h, t) => {
+                // Scan starts inside search and pulls out of it.
+                const out = popOut(part(t, 0.2, 1));
+                return [roundRect(0, 2, w - SCAN_WIDTH - 10, h - 4, 30), roundRect(mix(w - 2 * SCAN_WIDTH, w - SCAN_WIDTH, Math.min(1, out)), 0, SCAN_WIDTH, h, 32)];
+              }} />
               <Button className="add-search" onClick={() => setView({ name: 'search' })}>
                 <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" className="icon"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
                 Search foods

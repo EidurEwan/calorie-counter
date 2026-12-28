@@ -1,5 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { circle, gooPath, melt, roundRect, type Shape } from './metaballs';
+import { around, flowShapes, mix, part, pour, scaled, smooth, useRun, type Box, type Run } from './liquid';
+import { easeOut, popOut, reducedMotion } from './motion';
 
 export interface Size { w: number; h: number }
 
@@ -23,7 +25,10 @@ export function useSize(ref: RefObject<HTMLElement | null>): Size | undefined {
 }
 
 interface GooProps {
-  shapes(w: number, h: number): Shape[];
+  /** `t` goes from 0 to 1 on each run, and is 1 at rest. `first` while the run is the one on arrival. */
+  shapes(w: number, h: number, t: number, first: boolean): Shape[];
+  /** Moves on arrival, and again whenever its key changes. */
+  run?: Run;
   fill: string | ((w: number, h: number) => string);
   /** How readily shapes merge, in px. */
   k?: number;
@@ -34,12 +39,24 @@ interface GooProps {
 }
 
 /** Merged shapes that fill their positioned parent, behind its content. Decorative. */
-export function Goo({ shapes, fill, k = 26, grid = 4, deps = [], className = '', style }: GooProps) {
+const AT_REST: Run = { key: '', ms: 0 };
+
+export function Goo({ run, ...rest }: GooProps) {
+  // Shapes that never move need no clock.
+  return run ? <MovingGoo run={run} {...rest} /> : <Shapes {...rest} t={1} first={false} />;
+}
+
+function MovingGoo({ run = AT_REST, ...rest }: GooProps) {
+  const { t, first } = useRun(run);
+  return <Shapes {...rest} t={t} first={first} />;
+}
+
+function Shapes({ shapes, fill, t, first, k = 26, grid = 4, deps = [], className = '', style }: Omit<GooProps, 'run'> & { t: number; first: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const size = useSize(ref);
   const path = useMemo(
-    () => (size && size.w > 0 && size.h > 0 ? gooPath(shapes(size.w, size.h), k, size.w, size.h, grid) : ''),
-    [size, k, grid, ...deps],
+    () => (size && size.w > 0 && size.h > 0 ? gooPath(shapes(size.w, size.h, t, first), k, size.w, size.h, grid) : ''),
+    [size, k, grid, t, first, ...deps],
   );
   return (
     <span
@@ -63,8 +80,12 @@ const WAVES = {
 export function Wave({ color, shape = 'a' }: { color: string; shape?: keyof typeof WAVES }) {
   return (
     <Goo
-      className="wave" fill={color} k={44} deps={[shape]}
-      shapes={(w, h) => [roundRect(-80, -200, w + 160, h + 166, 8), ...WAVES[shape].map(([at, r, short]) => circle(w * at, h - short - r, r))]}
+      className="wave" fill={color} k={44} deps={[shape]} run={{ key: 'in', ms: 620 }}
+      shapes={(w, h, t) => [
+        roundRect(-80, -200, w + 160, h + 166, 8),
+        // They run down out of the block, one after the other, and swing back a little.
+        ...WAVES[shape].map(([at, r, short], i) => circle(w * at, h - short - r - 64 * (1 - popOut(part(t, 0.16 * i, 0.84 + 0.16 * i))), r)),
+      ]}
     />
   );
 }
@@ -83,8 +104,13 @@ export function Fused({ cols, fills, as: Tag = 'div', className = '', children }
   return (
     <div className={`fused ${className}`}>
       <Goo
-        k={3 * GAP} deps={[cols.join()]}
-        shapes={(w, h) => spans(w).map(({ from, to }) => roundRect(from, 0, to - from, h, 58))}
+        k={3 * GAP} deps={[cols.join()]} run={{ key: 'in', ms: 480 }}
+        // Each starts as a drop of its own, swells, and melts into its neighbour.
+        shapes={(w, h, t) => spans(w).map(({ from, to }, i) => {
+          const q = easeOut(part(t, 0.1 * i, 0.7 + 0.1 * i));
+          const b = scaled({ x: from, y: 0, w: to - from, h }, 0.35 + 0.65 * q, 0.45 + 0.55 * q);
+          return roundRect(b.x, b.y, b.w, b.h, 58);
+        })}
         fill={(w) => melt('to right', spans(w).map(({ from, to }, i) => ({ color: fills[i]!, from: from + 1, to: to - 1 })))}
       />
       <Tag className="fused-cells" style={{ gridTemplateColumns: cols.map((c) => `minmax(0, ${c}fr)`).join(' ') }}>{children}</Tag>
@@ -98,11 +124,42 @@ export function Droplet({ share, color }: { share: number; color: string }) {
   return (
     <span className="droplet" aria-hidden="true">
       {at > 0 && (
-        <Goo className="goo-data" fill={color} k={12} grid={2} deps={[at]} shapes={(w, h) => {
-          const end = 10 + at * (w - 20);
-          return [(x, y) => Math.hypot(Math.max(8 - x, x - end, 0), y - h / 2) - 5, circle(end, h / 2, 9.5)];
+        <Goo className="goo-data" fill={color} k={12} grid={2} deps={[at]} run={{ key: 'in', ms: 620, delay: 90 }} shapes={(w, h, t) => {
+          const end = 10 + at * easeOut(t) * (w - 20);
+          // The drop runs ahead of the thread it pulls along, and is caught up with.
+          const thread = Math.max(8, mix(8, end, smooth(t)));
+          return [(x, y) => Math.hypot(Math.max(8 - x, x - thread, 0), y - h / 2) - 5, circle(end, h / 2, 9.5)];
         }} />
       )}
     </span>
   );
+}
+
+/**
+ * Lets the fill of the chosen item flow to the next one. Goes inside the items' positioned parent, which gets
+ * data-flowing meanwhile, so the styles can hold back the fill the item has at rest.
+ */
+export function Flow({ active, selector, fill, radius, ms = 440 }: { active: string; selector: string; fill: string; radius: number; ms?: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const last = useRef<Element>(undefined);
+  useLayoutEffect(() => {
+    const el = ref.current, parent = el?.parentElement;
+    if (!el || !parent) return;
+    const before = last.current, now = parent.querySelector(selector) ?? undefined;
+    last.current = now;
+    if (!before?.isConnected || !now || before === now || reducedMotion() || document.visibilityState === 'hidden') return;
+    const home = parent.getBoundingClientRect();
+    const box = (e: Element): Box => {
+      const b = e.getBoundingClientRect();
+      return { x: b.left - home.left, y: b.top - home.top, w: b.width, h: b.height };
+    };
+    const a = box(before), b = box(now), area = around([a, b]);
+    const inside = (c: Box) => ({ ...c, x: c.x - area.x, y: c.y - area.y });
+    const settle = () => { el.style.display = 'none'; delete parent.dataset.flowing; };
+    parent.dataset.flowing = '';
+    el.style.display = 'block';
+    const stop = pour(el, area, 26, ms, (t) => flowShapes(inside(a), inside(b), radius, roundRect, t), settle);
+    return () => { stop(); settle(); };
+  }, [active]);
+  return <span ref={ref} className="flow" aria-hidden="true" style={{ display: 'none', background: fill }} />;
 }

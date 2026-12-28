@@ -1,4 +1,4 @@
-import { Goo } from '../ui/Goo';
+import { Flow, Goo } from '../ui/Goo';
 import { circle, roundRect } from '../ui/metaballs';
 
 /** How far the bar bulges up around the add button. Matches .nav-bar in today.css. */
@@ -11,6 +11,7 @@ export function NavBar({ current, adding, onToday, onCalendar, onAdd }: Props) {
     <nav className="nav-bar" aria-label="Main">
       <div>
         <Goo fill="var(--text)" shapes={(w, h) => [roundRect(0, BULGE, w, h - BULGE, 36), circle(w / 2, 46, 45)]} />
+        <Flow active={current} selector="[aria-current] .nav-icon" fill="#fff" radius={16} />
         <button type="button" className="nav-tab" aria-current={current === 'today' ? 'page' : undefined} onClick={onToday}>
           <span className="nav-icon">
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" className="icon">

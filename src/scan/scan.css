@@ -81,7 +81,8 @@
 .scan-notice { min-height: 46vh; min-height: 46svh; }
 .scan-moment { min-height: 220px; font-variant-numeric: tabular-nums; }
 .scan-notice p, .scan-moment p { max-width: 20rem; text-wrap: pretty; }
-.scan-disc { display: grid; place-items: center; width: 104px; height: 104px; border-radius: 50%; background: #fff; }
+.scan-disc { display: grid; place-items: center; position: relative; isolation: isolate; width: 104px; height: 104px; }
+.goo.scan-orbit { inset: -26px; }
 /* The catch: the frame snaps shut around the code, here and around the product once it is found. */
 .scan-disc .scan-marks { transform-origin: center; animation: scan-snap 0.32s 0.06s var(--ease-pop) backwards; }
 @keyframes scan-snap { from { transform: scale(1.3); } }

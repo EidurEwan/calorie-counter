@@ -8,8 +8,9 @@ import { Button, Count, formatAmount, formatWhole } from '../ui';
 import { DayBudget } from '../ui/DayBudget';
 import { Sticker } from '../ui/Emoji';
 import { Goo, useSize, Wave } from '../ui/Goo';
-import { circle, melt } from '../ui/metaballs';
-import { reducedMotion, step, useTween } from '../ui/motion';
+import { lastTap, mix, part, splash } from '../ui/liquid';
+import { circle, melt, roundRect } from '../ui/metaballs';
+import { easeOut, popOut, reducedMotion, step, useTween } from '../ui/motion';
 import { AddSheet } from './AddSheet';
 import { mixThread, threadShapes, type Bead } from './arch';
 import { Calendar } from './Calendar';
@@ -149,6 +150,7 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
   };
 
   const inCalendar = open?.name === 'calendar';
+  useSplash(open === undefined || open.name === 'add' || open.name === 'edit' ? date : open.name);
   const nav = (
     <NavBar
       // An earlier day is reached through the calendar, so that tab stays lit.
@@ -286,6 +288,23 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
   );
 }
 
+/** Opening another screen or day sends a drop of its colour from the tapped place into its top block. */
+function useSplash(screen: string) {
+  const last = useRef(screen);
+  useLayoutEffect(() => {
+    if (last.current === screen) return;
+    last.current = screen;
+    const tap = lastTap(), wave = document.querySelector('.wave')?.getBoundingClientRect();
+    // From inside the block there is no way to go.
+    if (!tap || !wave || tap.y < wave.bottom + 24) return;
+    const color = getComputedStyle(document.body).getPropertyValue('--top-color');
+    return splash(tap, { x: mix(tap.x, wave.left + wave.width / 2, 0.25), y: wave.bottom - 58 }, color, { r: 22, ms: 520 });
+  }, [screen]);
+}
+
+/** The bar's bulge, seen from the message above it: how far down its middle is, and its radius. See NavBar.tsx. */
+const BULGE = { below: 54, r: 45 };
+
 /** Shows each message once. After it is cleared it stays just long enough to leave. */
 function ToastRegion({ toast }: { toast: Toast | undefined }) {
   const [last, setLast] = useState<{ toast: Toast; id: number }>();
@@ -299,6 +318,16 @@ function ToastRegion({ toast }: { toast: Toast | undefined }) {
     <div className="toast" role="status">
       {last && (
         <div key={last.id} className={toast ? 'toast-box' : 'toast-box toast-leaving'}>
+          <Goo
+            className="toast-goo" fill="var(--text)" k={30} run={{ key: toast ? 'in' : 'out', ms: toast ? 420 : LEAVE_MS - 10 }}
+            shapes={(w, room, t) => {
+              const h = room - 24, q = toast ? t : 1 - t;
+              const p = easeOut(part(q, 0.12, 1)), up = easeOut(part(q, 0, 0.6));
+              const bw = mix(44, w, p), bh = mix(36, h, p);
+              const body = roundRect((w - bw) / 2, mix(h + 12, (h - bh) / 2, up), bw, bh, 24);
+              return q > 0.92 ? [body] : [body, circle(w / 2, h + BULGE.below + 46 * part(q, 0.45, 0.92), BULGE.r)];
+            }}
+          />
           <p>{last.toast.message}</p>
           {last.toast.action && <Button variant="quiet" onClick={last.toast.action.run}>{last.toast.action.label}</Button>}
         </div>
@@ -344,7 +373,7 @@ function Thread({ list, entries }: { list: RefObject<HTMLOListElement | null>; e
       return { id, y: row.offsetTop + (sticker ? sticker.offsetTop + sticker.offsetHeight / 2 : row.offsetHeight / 2), r: BEAD };
     }));
   }, [list, size, entries]);
-  const shown = useTween(beads, beads.map((b) => `${b.id}:${b.y}`).join('|'), mixThread, 300);
+  const shown = useTween(beads, beads.map((b) => `${b.id}:${b.y}`).join('|'), mixThread, 420);
   if (beads.length === 0) return null;
   const byId = new Map(entries.map((e) => [e.id, e]));
   return (
@@ -402,7 +431,12 @@ function Timeline({ entries, first, empty, onOpen }: TimelineProps) {
       {entries.length === 0 ? (
         <div className="timeline-empty rise" style={step(first ? 7 : 2)}>
           <div className="empty-blob">
-            <Goo fill="var(--main)" k={34} shapes={() => [circle(95, 62, 52), circle(32, 86, 17), circle(160, 34, 20), circle(152, 96, 10)]} />
+            <Goo fill="var(--main)" k={34} run={{ key: 'in', ms: 620 }} shapes={(_w, _h, t) => {
+              // The small ones bud off the large one.
+              const out = popOut(part(t, 0.25, 1));
+              const bud = (x: number, y: number, r: number) => circle(mix(95, x, out), mix(62, y, out), r);
+              return [circle(95, 62, 52 * popOut(part(t, 0, 0.6))), ...(t > 0.25 ? [bud(32, 86, 17), bud(160, 34, 20), bud(152, 96, 10)] : [])];
+            }} />
             <span className="emoji" aria-hidden="true">{PLATE}</span>
           </div>
           <p>{empty}</p>

@@ -7,7 +7,7 @@ import { useCount, useTween } from '../ui/motion';
 import { archShapes, layoutArch, mixArch, onArch, STAGE, TRACK, type Arch } from './arch';
 
 const EMPTY: Arch = { end: 0, balls: [] };
-const MOVE_MS = 550;
+const MOVE_MS = 640;
 /** White around the emoji, inside its ball. */
 const RIM = 4;
 const TRACK_PATH = 'M41 162A134 134 0 0 1 309 162';
@@ -29,10 +29,10 @@ function Fill({ summary, entries, past, first }: FillProps) {
     <>
       <div className={first ? 'dial-chain' : 'dial-chain fade'} aria-hidden="true">
         <Goo className="goo-data" fill="var(--accent)" k={20} deps={[arch]} shapes={() => archShapes(arch)} />
-        {arch.balls.map(({ id, at, r }) => {
+        {arch.balls.map(({ id, at, r, hang }) => {
           const inner = r - RIM;
           if (inner < 2) return null;
-          const [x, y] = onArch(at);
+          const [x, y] = onArch(at, hang);
           return (
             <span key={id} className="dial-ball" style={{ left: x - inner, top: y - inner, width: 2 * inner, height: 2 * inner, fontSize: inner * 1.12 }}>
               <span className="emoji">{emoji.current.get(id)}</span>

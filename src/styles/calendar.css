@@ -32,7 +32,7 @@ body:has(.calendar) { --top-color: var(--fat); }
 .month-name:is(.earlier, .later) { --from: 0px; animation: month-turn 0.24s var(--ease-out); }
 @keyframes month-turn { from { transform: translateX(var(--from)); opacity: 0.25; } }
 .month { position: relative; isolation: isolate; }
-.goo.week { bottom: auto; animation: fade 0.25s calc(var(--i, 0) * 45ms) ease-out backwards; }
+.goo.week { bottom: auto; }
 /* 58px, 44px and 84% are also in Calendar.tsx, which draws the balls. */
 .day { position: relative; display: grid; place-items: center; height: 58px; padding: 0; border: 0; border-radius: 29px; background: none; color: var(--text); font-size: 0.9375rem; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; cursor: pointer; transition: scale var(--time-press) var(--ease-out); }
 .day:focus-visible { outline-color: var(--text); outline-offset: -2px; }

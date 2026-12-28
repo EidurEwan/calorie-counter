@@ -1,5 +1,6 @@
 import type { LogEntry } from '../types';
 import { capsule, circle, type Shape } from '../ui/metaballs';
+import { part, smooth } from '../ui/liquid';
 import { easeOut, popOut } from '../ui/motion';
 
 /** The arch is drawn on a stage of this size, and scaled to fit the screen. */
@@ -11,12 +12,12 @@ export const TRACK = 12;
 const GAP = 1;
 const MAX_BALLS = 9;
 
-export interface Ball { id: string; /** Distance along the arch from its left end. */ at: number; r: number; /** On its way out. */ leaving?: boolean }
+export interface Ball { id: string; /** Distance along the arch from its left end. */ at: number; r: number; /** On its way out. */ leaving?: boolean; /** How far it hangs inwards from the arch. */ hang?: number }
 export interface Arch { /** How far the arch is filled. */ end: number; balls: Ball[] }
 
-export function onArch(at: number): [x: number, y: number] {
-  const angle = at / RADIUS;
-  return [CX - RADIUS * Math.cos(angle), CY - RADIUS * Math.sin(angle)];
+export function onArch(at: number, hang = 0): [x: number, y: number] {
+  const angle = at / RADIUS, radius = RADIUS - hang;
+  return [CX - radius * Math.cos(angle), CY - radius * Math.sin(angle)];
 }
 
 /**
@@ -53,22 +54,31 @@ export function layoutArch(entries: LogEntry[], room: number): Arch {
   return { end: (eaten / whole) * ARCH_LENGTH, balls };
 }
 
-/** New balls swell out of the chain as it reaches them, the others slide along, and removed ones are swallowed. */
+/**
+ * A new food leaves the end of the chain as a drop, runs ahead along the track, and the chain catches up and merges
+ * with it. A removed one sags out of the arch, pinches off and is gone. On opening, balls swell as the chain reaches them.
+ */
 export function mixArch(from: Arch, to: Arch, t: number): Arch {
   const p = easeOut(t);
   const old = new Map(from.balls.map((b) => [b.id, b]));
   const kept = new Set(to.balls.map((b) => b.id));
   const opening = from.end === 0 && from.balls.length === 0;
+  const added = !opening && to.balls.some((b) => !old.has(b.id));
+  const lead = easeOut(part(t, 0, 0.62)), lag = smooth(part(t, 0.22, 1));
   return {
-    end: from.end + (to.end - from.end) * p,
+    end: from.end + (to.end - from.end) * (added ? lag : p),
     balls: [
       ...to.balls.map((b): Ball => {
         const was = old.get(b.id);
         if (was) return { id: b.id, at: was.at + (b.at - was.at) * p, r: was.r + (b.r - was.r) * p };
-        const wait = opening ? 0.45 * (b.at / ARCH_LENGTH) : 0;
-        return { ...b, r: b.r * popOut((t - wait) / (1 - 0.45 * Number(opening))) };
+        if (!opening) {
+          const start = Math.min(from.end, ARCH_LENGTH);
+          return { ...b, at: start + (b.at - start) * lead, r: b.r * (0.6 * easeOut(part(t, 0, 0.3)) + 0.4 * popOut(part(t, 0.4, 1))) };
+        }
+        const wait = 0.45 * (b.at / ARCH_LENGTH);
+        return { ...b, r: b.r * popOut((t - wait) / 0.55) };
       }),
-      ...from.balls.filter((b) => !kept.has(b.id)).map((b): Ball => ({ ...b, r: b.r * (1 - p), leaving: true })),
+      ...from.balls.filter((b) => !kept.has(b.id)).map((b): Ball => ({ ...b, r: b.r * (1 - smooth(t)), hang: (b.hang ?? 0) + 52 * smooth(t), leaving: true })),
     ],
   };
 }
@@ -84,7 +94,7 @@ const band = (length: number, r: number): Shape => {
 };
 
 export function archShapes({ end, balls }: Arch): Shape[] {
-  const round = balls.filter((b) => b.r > 1).map((b) => circle(...onArch(b.at), b.r));
+  const round = balls.filter((b) => b.r > 1).map((b) => circle(...onArch(b.at, b.hang), b.r));
   // Slightly wider than the track, so none of it peeks out alongside.
   return end > 0.5 ? [band(end, TRACK + 0.6), ...round] : round;
 }
@@ -101,8 +111,14 @@ export function threadShapes(beads: Bead[], x: number): Shape[] {
 export function mixThread(from: Bead[], to: Bead[], t: number): Bead[] {
   const p = easeOut(t);
   const old = new Map(from.map((b) => [b.id, b]));
-  return to.map((b) => {
+  const kept = new Set(to.map((b) => b.id));
+  const beads = to.map((b): Bead => {
     const was = old.get(b.id);
-    return was ? { id: b.id, y: was.y + (b.y - was.y) * p, r: was.r + (b.r - was.r) * p } : { ...b, r: b.r * popOut(t) };
+    if (was) return { id: b.id, y: was.y + (b.y - was.y) * p, r: was.r + (b.r - was.r) * p };
+    // A row that takes another's place starts as one ball with it, and they pull apart.
+    const twin = from.find((o) => Math.abs(o.y - b.y) < 2 * b.r);
+    return twin ? { ...b, y: twin.y + (b.y - twin.y) * p } : { ...b, r: b.r * popOut(t) };
   });
+  // A removed one shrinks into the thread. In order, because the thread runs from the first to the last.
+  return [...beads, ...from.filter((b) => !kept.has(b.id)).map((b) => ({ ...b, r: b.r * (1 - p) }))].sort((a, b) => a.y - b.y);
 }

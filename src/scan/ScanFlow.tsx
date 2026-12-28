@@ -8,7 +8,8 @@ import { lookupBarcode } from '../lib/lookup';
 import { Button, Field, FoodForm, formatWhole, parseNumber, PortionPicker, Sheet, toInput } from '../ui';
 import { DayBudget } from '../ui/DayBudget';
 import { Sticker } from '../ui/Emoji';
-import { Wave } from '../ui/Goo';
+import { Goo, Wave } from '../ui/Goo';
+import { circle } from '../ui/metaballs';
 import { reducedMotion, step as order, useCount } from '../ui/motion';
 import { ScanIcon, Scanner } from './Scanner';
 import './scan.css';
@@ -232,6 +233,7 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
           'Looking it up',
           <div className="scan-moment">
             <span className="scan-disc">
+              <Orbit />
               <ScanIcon size={56} />
             </span>
             <p role="status">Finding {step.code}…</p>
@@ -457,5 +459,27 @@ function ManualEntry({ onCode, onBack }: { onCode(code: string): void; onBack():
         <Button type="button" variant="soft" onClick={onBack}>Use the camera</Button>
       </div>
     </form>
+  );
+}
+
+/** While a barcode is looked up: two drops circle the disc, melting into it and pulling free. */
+function Orbit() {
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    if (reducedMotion()) return;
+    let frame = requestAnimationFrame(function tick(now) {
+      setTurn(now / 1000);
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return (
+    <Goo
+      className="scan-orbit" fill="#fff" k={24} grid={3} deps={[turn]}
+      shapes={(w, h) => [circle(w / 2, h / 2, 46), ...[0, 1].map((i) => {
+        const angle = turn * 2.6 + i * Math.PI, away = 48 + 14 * Math.sin(turn * 3.4 + i * 1.9);
+        return circle(w / 2 + away * Math.cos(angle), h / 2 + away * Math.sin(angle), 11);
+      })]}
+    />
   );
 }

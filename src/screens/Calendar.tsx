@@ -5,8 +5,9 @@ import { entriesBetween, firstEntryDate } from '../lib/db';
 import { Button, formatWhole } from '../ui';
 import { Sticker } from '../ui/Emoji';
 import { Fused, Goo, Wave } from '../ui/Goo';
+import { part } from '../ui/liquid';
 import { circle, melt } from '../ui/metaballs';
-import { step, useCount } from '../ui/motion';
+import { popOut, step, useCount } from '../ui/motion';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** Matches the .day height in calendar.css. */
@@ -83,7 +84,7 @@ export function Calendar({ profile, targets, today, start, onOpen }: Props) {
         <div>
           <div className="weekdays" aria-hidden="true">{WEEKDAYS.map((d) => <span key={d}>{d}</span>)}</div>
           <div key={month} className={`month ${turn}`} aria-busy={!stats}>
-            {stats && <Weeks days={stats.days} blanks={leadingBlanks(month)} today={today} />}
+            {stats && <Weeks days={stats.days} blanks={leadingBlanks(month)} today={today} picked={picked} />}
             {daysIn(month).map((date, i) => (
               <DayButton
                 key={date} date={date} status={statusOf(date)} today={today} cell={leadingBlanks(month) + i}
@@ -126,7 +127,9 @@ function describe(day: DayStatus | undefined, isToday: boolean): string {
 const isNear = (day: DayStatus, today: string) => day.nearTarget && day.date < today;
 
 /** A ball for each logged day, as wide as what was eaten. Days in a row melt into a streak. */
-function Weeks({ days, blanks, today }: { days: DayStatus[]; blanks: number; today: string }) {
+function Weeks({ days, blanks, today, picked }: { days: DayStatus[]; blanks: number; today: string; picked: string }) {
+  const arrived = useRef(false);
+  useEffect(() => { arrived.current = true; }, []);
   return Array.from({ length: Math.ceil((blanks + days.length) / 7) }, (_, week) => {
     const logged = days.flatMap((day, i) => {
       const cell = blanks + i;
@@ -137,10 +140,17 @@ function Weeks({ days, blanks, today }: { days: DayStatus[]; blanks: number; tod
     });
     if (logged.length === 0) return null;
     const middle = (w: number, column: number) => ((column + 0.5) * w) / 7;
+    const chosen = logged.find(({ day }) => day.date === picked)?.column;
     return (
       <Goo
-        key={week} className="week goo-data" k={26} grid={3} deps={[days]} style={{ top: week * ROW, height: ROW, ...step(week) }}
-        shapes={(w) => logged.map(({ column, size }) => circle(middle(w, column), ROW / 2, size * onTarget(w)))}
+        key={week} className="week goo-data" k={26} grid={3} deps={[days]} style={{ top: week * ROW, height: ROW }}
+        run={{ key: `${chosen}`, ms: arrived.current ? 360 : 460, delay: arrived.current ? 0 : week * 40 }}
+        shapes={(w, _h, t, first) => logged.map(({ column, size }) => {
+          const r = size * onTarget(w);
+          // Drops land across the week and melt into their neighbours. Later, the chosen one swells for a moment.
+          if (first) return circle(middle(w, column), ROW / 2, r * popOut(part(t, column * 0.06, 0.64 + column * 0.06)));
+          return circle(middle(w, column), ROW / 2, r + (column === chosen ? 6 * Math.sin(Math.PI * t) * (1 - t) : 0));
+        })}
         fill={(w) => melt('to right', logged.map(({ day, column }) => ({
           color: isNear(day, today) ? 'var(--main)' : 'var(--surface)', from: middle(w, column) - onTarget(w), to: middle(w, column) + onTarget(w),
         })))}

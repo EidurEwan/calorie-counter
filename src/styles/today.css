@@ -146,8 +146,8 @@ body::before {
   transition: transform var(--time-press) ease-out;
 }
 .nav-tab:active, .nav-add:active { transform: scale(0.97); }
-.nav-icon { position: relative; isolation: isolate; display: grid; place-items: center; width: 60px; height: 32px; transition: color var(--time-press) ease-out; }
-/* The current tab: a filled shape grows behind the icon, and a heavier label. The clear border shows in forced colours. */
+.nav-icon { position: relative; isolation: isolate; display: grid; place-items: center; width: 60px; height: 32px; transition: color 0.1s 0.08s; }
+/* The current tab: a filled shape flows to behind the icon (see Flow in ui/Goo.tsx), and a heavier label. The clear border shows in forced colours. */
 .nav-icon::before {
   content: '';
   position: absolute;
@@ -157,14 +157,16 @@ body::before {
   border-radius: 16px;
   background: #fff;
   opacity: 0;
-  transform: scaleX(0.4);
-  transition: transform var(--time-leave) var(--ease-in), opacity var(--time-press) ease-out;
 }
 .nav-tab[aria-current] { color: #fff; font-weight: 600; }
-.nav-tab[aria-current] .nav-icon { color: var(--text); }
-.nav-tab[aria-current] .nav-icon::before { opacity: 1; transform: none; transition: transform var(--time-enter) var(--ease-pop), opacity 0.08s; }
+/* The icon turns dark as the white reaches it. */
+.nav-tab[aria-current] .nav-icon { color: var(--text); transition-delay: 0.22s; }
+.nav-tab[aria-current] .nav-icon::before { opacity: 1; }
+.nav-bar > [data-flowing] .nav-icon::before { opacity: 0; }
 .nav-tab:focus-visible { outline-color: #fff; outline-offset: -5px; }
 .nav-add {
+  position: relative; /* Over the white shape that flows past behind it. */
+  z-index: 1;
   display: grid;
   place-items: center;
   align-self: start;
@@ -201,16 +203,16 @@ body::before {
   gap: 0.75rem;
   min-height: 60px;
   padding: 0.5rem 0.5rem 0.5rem 1.25rem;
-  border-radius: 24px;
-  background: var(--text);
+  position: relative;
+  isolation: isolate;
   color: #fff;
   font-size: 0.9375rem;
   line-height: 1.4;
-  animation: toast-in 0.22s var(--ease-out);
 }
-.toast-leaving { animation: toast-out var(--time-leave) var(--ease-in) forwards; }
-@keyframes toast-out { to { transform: translateY(0.5rem); opacity: 0; } }
-@keyframes toast-in { from { transform: translateY(0.75rem); opacity: 0; } }
+/* The dark shape buds off the bar below, and the words follow. 24px of it hang down towards the bar: see Today.tsx. */
+.goo.toast-goo { bottom: -24px; }
+.toast-box > :not(.goo) { animation: fade 0.18s 0.2s ease-out backwards; }
+.toast-leaving > :not(.goo) { opacity: 0; animation: none; }
 .toast-box p { min-width: 0; padding-block: 0.25rem; overflow-wrap: anywhere; }
 .toast-box .btn { flex: none; padding-inline: 1.125rem; border-radius: 18px; background: #fff; color: var(--accent); font-weight: 600; }
 .toast-box .btn:active { background: var(--main-soft); transform: scale(0.97); }
