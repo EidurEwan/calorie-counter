@@ -110,19 +110,30 @@ export function Sheet({ title, onClose, onBack, children }: SheetProps) {
     ref.current?.scrollTo(0, 0);
   }, [title]);
 
-  // iOS lays the keyboard over the page, so lift the sheet above it.
+  // iOS lays the keyboard over the page and may also slide the page up. Lift the sheet above the
+  // keyboard, and size it to what is still visible, or its top would end up off the screen.
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
     const fit = () => {
-      const covered = vv.scale > 1.01 ? 0 : Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      const zoomed = vv.scale > 1.01;
+      const covered = zoomed ? 0 : Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
       ref.current?.style.setProperty('--keyboard', `${covered}px`);
+      ref.current?.style.setProperty('--visible', zoomed ? '100dvh' : `${vv.height}px`);
+    };
+    // Opening the keyboard shortens the sheet, which can leave the field being typed in below its edge.
+    const resize = () => {
+      fit();
+      const sheet = ref.current, field = document.activeElement;
+      if (!sheet || !(field instanceof HTMLInputElement) || !sheet.contains(field)) return;
+      const hidden = field.getBoundingClientRect().bottom + 16 - sheet.getBoundingClientRect().bottom;
+      if (hidden > 0) sheet.scrollBy(0, hidden);
     };
     fit();
-    vv.addEventListener('resize', fit);
+    vv.addEventListener('resize', resize);
     vv.addEventListener('scroll', fit);
     return () => {
-      vv.removeEventListener('resize', fit);
+      vv.removeEventListener('resize', resize);
       vv.removeEventListener('scroll', fit);
     };
   }, []);

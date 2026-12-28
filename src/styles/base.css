@@ -200,11 +200,13 @@ h1:focus, h2:focus { outline: none; }
 /* Sheet: flat, set apart from the page by the backdrop alone. */
 .sheet {
   --keyboard: 0px;
+  --visible: 100dvh;
+  --tallest: calc(var(--visible) - env(safe-area-inset-top) - 1.5rem);
   position: fixed;
   inset: auto 0 var(--keyboard);
   width: 100%;
   max-width: 480px;
-  max-height: calc(100dvh - var(--keyboard) - env(safe-area-inset-top) - 1.5rem);
+  max-height: var(--tallest);
   margin: 0 auto;
   padding: 0;
   border: 0;
@@ -214,6 +216,8 @@ h1:focus, h2:focus { outline: none; }
   overflow: auto;
   overscroll-behavior: contain;
 }
+/* Results come and go while typing. One fixed height keeps the search box still. */
+.sheet:has(.food-search) { height: var(--tallest); }
 .sheet::backdrop { background: rgb(23 33 27 / 0.55); }
 .sheet[open] { animation: sheet-in 0.22s cubic-bezier(0.2, 0.8, 0.3, 1); }
 @keyframes sheet-in { from { transform: translateY(2.5rem); opacity: 0; } }

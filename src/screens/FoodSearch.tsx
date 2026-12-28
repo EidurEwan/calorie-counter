@@ -36,7 +36,7 @@ export function FoodSearch({ query, onQuery, onPick }: Props) {
   const typed = asked.trim().length > 0;
 
   return (
-    <div className="stack">
+    <div className="stack food-search">
       <Field
         label="Food" type="search" enterKeyHint="search" autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false}
         placeholder="Such as banana or chicken breast" value={query} onChange={(e) => onQuery(e.target.value)}
