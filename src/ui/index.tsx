@@ -4,9 +4,10 @@ import {
 } from 'react';
 import type { Food, NewFood, Nutrition, Unit } from '../types';
 import { nutritionWarning, scaleNutrition } from '../lib/calc';
+import { MicroList } from './MicroList';
 import { formatAmount, formatWhole, parseNumber, toInput } from './number';
 
-export { formatAmount, formatWhole, parseNumber, toInput } from './number';
+export { formatAmount, formatNutrient, formatWhole, parseNumber, toInput } from './number';
 
 type ButtonProps = ComponentProps<'button'> & { variant?: 'primary' | 'soft' | 'quiet' };
 
@@ -180,6 +181,7 @@ export function PortionPicker({ food, amount, onChange }: { food: Food; amount: 
     add('1 serving', food.serving);
     add('2 servings', food.serving * 2);
   }
+  for (const p of food.portions ?? []) add(p.label, p.amount);
   add(`100 ${food.unit}`, 100);
   add(`Last time, ${toInput(food.lastAmount)} ${food.unit}`, food.lastAmount);
 
@@ -207,6 +209,7 @@ export function PortionPicker({ food, amount, onChange }: { food: Food; amount: 
         ))}
       </div>
       <NutritionLine nutrition={scaleNutrition(food.per100, amount)} />
+      <MicroList micros={amount > 0 ? scaleNutrition(food.per100, amount).micros : undefined} />
     </div>
   );
 }
@@ -275,6 +278,8 @@ export function FoodForm({ initial, submitLabel, onSubmit }: FoodFormProps) {
       const n = parseNumber(v[key]);
       if (n !== undefined) per100[key] = n;
     }
+    // Not editable here, so carry them over rather than lose them.
+    if (initial?.per100?.micros) per100.micros = initial.per100.micros;
   }
   const warning = per100 && nutritionWarning(per100);
 

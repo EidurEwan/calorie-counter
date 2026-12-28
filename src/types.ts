@@ -1,7 +1,13 @@
 /** Energy is always kcal; mass is g (or ml for drinks); body weight kg; height cm. */
 export type Unit = 'g' | 'ml';
-export interface Nutrition { kcal: number; protein?: number; carbs?: number; fat?: number }
-export type FoodSource = 'custom' | 'label' | 'openfoodfacts';
+/** Units are in lib/nutrients.ts. */
+export type MicroKey =
+  | 'fiber' | 'sugars' | 'satFat' | 'sodium' | 'potassium' | 'calcium' | 'iron' | 'magnesium' | 'zinc'
+  | 'vitA' | 'vitB6' | 'vitB12' | 'vitC' | 'vitD' | 'vitE' | 'vitK' | 'folate';
+/** A missing key means unknown, not zero. */
+export type Micros = Partial<Record<MicroKey, number>>;
+export interface Nutrition { kcal: number; protein?: number; carbs?: number; fat?: number; micros?: Micros }
+export type FoodSource = 'custom' | 'label' | 'openfoodfacts' | 'usda';
 export interface Food {
   id: string; name: string; brand?: string;
   /** Canonical form from normalizeBarcode(). */
@@ -11,6 +17,8 @@ export interface Food {
   per100: Nutrition;
   /** One serving, in `unit`. */
   serving?: number;
+  /** Named amounts, such as "1 large", in `unit`. */
+  portions?: { label: string; amount: number }[];
   /** Amount last logged, in `unit`. */
   lastAmount?: number;
   updatedAt: number;

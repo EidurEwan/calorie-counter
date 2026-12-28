@@ -55,6 +55,15 @@ describe('lookupBarcode', () => {
     expect(await lookupBarcode(CODE)).toMatchObject({ status: 'found', food: { unit: 'ml', serving: 330 } });
   });
 
+  it('converts vitamins and minerals from grams and drops impossible ones', async () => {
+    product({ product_name: 'Cereal', nutriments: { 'energy-kcal_100g': 380, fiber_100g: 9, sodium_100g: 0.4, 'vitamin-b12_100g': 0.0000021, iron_100g: 8, zinc_100g: 'x' } });
+    const r = await lookupBarcode(CODE);
+    const micros = r.status === 'found' ? r.food.per100.micros! : {};
+    expect(Object.keys(micros).sort()).toEqual(['fiber', 'sodium', 'vitB12']);
+    expect(micros.sodium).toBeCloseTo(400);
+    expect(micros.vitB12).toBeCloseTo(2.1);
+  });
+
   it('drops a serving given in the other unit', async () => {
     product({ product_name: 'Ketchup', product_quantity_unit: 'g', serving_size: '15 ml', serving_quantity: 15, nutriments: { 'energy-kcal_100g': 100 } });
     const r = await lookupBarcode(CODE);

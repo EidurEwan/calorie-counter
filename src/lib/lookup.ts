@@ -1,5 +1,6 @@
-import type { NewFood, Nutrition, Unit } from '../types';
+import type { MicroKey, Micros, NewFood, Nutrition, Unit } from '../types';
 import { isShopCode } from './barcode';
+import { NUTRIENTS } from './nutrients';
 
 export type LookupResult =
   | { status: 'found'; food: NewFood }
@@ -49,6 +50,23 @@ function kcalPer100(n: Json): number | undefined {
   return undefined;
 }
 
+const MICRO_FIELDS: Record<MicroKey, string> = {
+  fiber: 'fiber', sugars: 'sugars', satFat: 'saturated-fat', sodium: 'sodium', potassium: 'potassium', calcium: 'calcium',
+  iron: 'iron', magnesium: 'magnesium', zinc: 'zinc', vitA: 'vitamin-a', vitB6: 'vitamin-b6', vitB12: 'vitamin-b12',
+  vitC: 'vitamin-c', vitD: 'vitamin-d', vitE: 'vitamin-e', vitK: 'vitamin-k', folate: 'vitamin-b9',
+};
+const PER_GRAM = { g: 1, mg: 1e3, µg: 1e6 };
+
+/** The database gives every nutrient in grams per 100. */
+function microsPer100(n: Json): Micros | undefined {
+  const micros: Micros = {};
+  for (const { key, unit, max } of NUTRIENTS) {
+    const grams = num(n[`${MICRO_FIELDS[key]}_100g`], 0, max / PER_GRAM[unit]);
+    if (grams !== undefined) micros[key] = grams * PER_GRAM[unit];
+  }
+  return Object.keys(micros).length > 0 ? micros : undefined;
+}
+
 function parseProduct(code: string, p: Json): LookupResult {
   const n = isObject(p.nutriments) ? p.nutriments : {};
   const name = text(p.product_name) ?? text(p.product_name_en) ?? text(p.generic_name);
@@ -71,6 +89,8 @@ function parseProduct(code: string, p: Json): LookupResult {
     if (protein !== undefined) per100.protein = protein;
     if (carbs !== undefined) per100.carbs = carbs;
     if (fat !== undefined) per100.fat = fat;
+    const micros = microsPer100(n);
+    if (micros) per100.micros = micros;
   }
 
   const known = {

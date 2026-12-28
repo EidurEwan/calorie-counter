@@ -1,4 +1,5 @@
 import type { Snapshot } from './db';
+import { NUTRIENTS } from './nutrients';
 
 const APP = 'calorie-counter';
 const VERSION = 1;
@@ -19,8 +20,13 @@ const oneOf = (v: unknown, ...options: string[]) => typeof v === 'string' && opt
 const isDay = (v: unknown) =>
   typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
 
+const microKeys = new Set<string>(NUTRIENTS.map((n) => n.key));
+const isMicros = (v: unknown) => isObj(v) && Object.entries(v).every(([key, amount]) => microKeys.has(key) && isAmount(amount));
+const isPortions = (v: unknown) => Array.isArray(v) && v.every((p) => isObj(p) && isText(p.label) && isPositive(p.amount));
+
 const isNutrition = (v: unknown) =>
-  isObj(v) && isAmount(v.kcal) && optional(v.protein, isAmount) && optional(v.carbs, isAmount) && optional(v.fat, isAmount);
+  isObj(v) && isAmount(v.kcal) && optional(v.protein, isAmount) && optional(v.carbs, isAmount) && optional(v.fat, isAmount) &&
+  optional(v.micros, isMicros);
 
 const isProfile = (v: unknown) =>
   isObj(v) && oneOf(v.sex, 'female', 'male') && isPositive(v.age) && isPositive(v.heightCm) && isPositive(v.weightKg) &&
@@ -30,8 +36,8 @@ const isTarget = (v: unknown) => isObj(v) && isDay(v.startDate) && isPositive(v.
 
 const isFood = (v: unknown) =>
   isObj(v) && isText(v.id) && isText(v.name) && optional(v.brand, (b) => typeof b === 'string') && optional(v.barcode, isText) &&
-  oneOf(v.source, 'custom', 'label', 'openfoodfacts') && oneOf(v.unit, 'g', 'ml') && isNutrition(v.per100) &&
-  optional(v.serving, isPositive) && optional(v.lastAmount, isPositive) && isAmount(v.updatedAt);
+  oneOf(v.source, 'custom', 'label', 'openfoodfacts', 'usda') && oneOf(v.unit, 'g', 'ml') && isNutrition(v.per100) &&
+  optional(v.serving, isPositive) && optional(v.portions, isPortions) && optional(v.lastAmount, isPositive) && isAmount(v.updatedAt);
 
 function isEntry(v: unknown): boolean {
   if (!isObj(v) || !isText(v.id) || !isDay(v.date) || !isAmount(v.at) || typeof v.name !== 'string' || !isAmount(v.kcal)) return false;

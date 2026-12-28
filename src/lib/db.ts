@@ -138,6 +138,10 @@ export function updateFood(f: Food): Promise<Food> {
   });
 }
 
+export function getFood(id: string): Promise<Food | undefined> {
+  return transact(['foods'], 'readonly', (tx) => tx.objectStore('foods').get(id));
+}
+
 export function getFoodByBarcode(code: string): Promise<Food | undefined> {
   return transact(['foods'], 'readonly', (tx) => tx.objectStore('foods').index('barcode').get(code));
 }

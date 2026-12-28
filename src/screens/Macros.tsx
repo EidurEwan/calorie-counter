@@ -1,8 +1,8 @@
 import type { MacroTotals } from '../types';
-import { formatWhole } from '../ui';
+import { Button, formatWhole } from '../ui';
 
 /** Protein against its goal, with carbs and fat as plain totals. */
-export function Macros({ totals, proteinGoal }: { totals: MacroTotals; proteinGoal: number }) {
+export function Macros({ totals, proteinGoal, onMore }: { totals: MacroTotals; proteinGoal: number; onMore(): void }) {
   const { protein, carbs, fat, incomplete } = totals;
   const share = proteinGoal > 0 ? Math.min(1, protein / proteinGoal) : 1;
   return (
@@ -22,6 +22,7 @@ export function Macros({ totals, proteinGoal }: { totals: MacroTotals; proteinGo
           {incomplete === 1 ? '1 entry is' : `${incomplete} entries are`} missing some of these, so the real totals may be higher.
         </p>
       )}
+      <Button variant="quiet" className="macro-more" onClick={onMore}>Vitamins, minerals and more</Button>
     </section>
   );
 }

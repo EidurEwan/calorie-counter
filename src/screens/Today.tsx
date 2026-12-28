@@ -10,6 +10,7 @@ import { Dial } from './Dial';
 import { EditSheet } from './EditSheet';
 import { Macros } from './Macros';
 import { NavBar } from './NavBar';
+import { Nutrients } from './Nutrients';
 import { Settings } from './Settings';
 
 const AVERAGE_DAYS = 7;
@@ -17,7 +18,7 @@ const TOAST_MS = 10_000;
 
 interface Day { date: string; entries: LogEntry[]; weekAverage?: number }
 interface Toast { message: string; action?: { label: string; run(): void } }
-type Open = { name: 'scan' | 'add' | 'calendar' | 'settings' } | { name: 'edit'; entry: LogEntry };
+type Open = { name: 'scan' | 'add' | 'calendar' | 'settings' | 'nutrients' } | { name: 'edit'; entry: LogEntry };
 
 /** Average of the finished days before `date` that have food logged. Today would drag it down. */
 function weekAverage(entries: LogEntry[], date: string): number | undefined {
@@ -166,6 +167,10 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
   const summary = shown && summarize(shown.entries, targetFor(targets, date) ?? 0);
   const heading = new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
+  if (open?.name === 'nutrients') {
+    return <Nutrients entries={shown?.entries ?? []} heading={heading} onClose={() => { close(); window.scrollTo(0, 0); }} />;
+  }
+
   return (
     <>
       <main className="page today">
@@ -196,7 +201,7 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
           </dl>
         )}
 
-        {shown && <Macros totals={macroTotals(shown.entries)} proteinGoal={proteinFor(targets, date, profile)} />}
+        {shown && <Macros totals={macroTotals(shown.entries)} proteinGoal={proteinFor(targets, date, profile)} onMore={() => setOpen({ name: 'nutrients' })} />}
 
         {shown && showAverage && (
           <p className="average">

@@ -339,6 +339,18 @@ h1:focus, h2:focus { outline: none; }
 .toast-box .btn { flex: none; color: #a8e6c3; }
 .toast-box :focus-visible { outline-color: #a8e6c3; outline-offset: -2px; }
 
+.macro-more { justify-self: start; margin-left: -0.75rem; }
+
+/* Nutrients */
+.nutrients { display: grid; gap: 1.75rem; align-content: start; }
+.nutrients h2 { margin-bottom: 0.5rem; font-size: 1.125rem; }
+.nutrient { display: grid; gap: 0.375rem; padding: 0.625rem 0; }
+.nutrient > p:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.nutrient-track { height: 8px; border-radius: 4px; background: #dde4df; box-shadow: inset 1px 1px 3px #b3bfb7; overflow: hidden; }
+.nutrient-fill { height: 100%; border-radius: 4px; background: var(--accent); }
+.nutrient-fill.limit { background: var(--edge); }
+.more-nutrients summary { min-height: 44px; padding: 0.625rem 0; color: var(--accent); font-weight: 500; cursor: pointer; }
+
 /* Calendar */
 .calendar { padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
 .calendar, .settings { display: grid; gap: 1.5rem; align-content: start; }

@@ -18,3 +18,6 @@ export const formatWhole = (n: number) => whole.format(Math.round(n) || 0);
 export const formatAmount = (n: number) => oneDecimal.format(n);
 /** Value for a text field: no grouping, at most two decimals. */
 export const toInput = (n: number | undefined) => (n === undefined ? '' : String(Math.round(n * 100) / 100));
+
+/** Nutrient amounts span micrograms to grams, so small ones keep more decimals. */
+export const formatNutrient = (n: number) => (n >= 100 ? formatWhole(n) : n >= 1 || n === 0 ? formatAmount(n) : n < 0.01 ? 'under 0.01' : String(Number(n.toFixed(2))));

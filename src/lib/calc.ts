@@ -1,4 +1,4 @@
-import type { Activity, DaySummary, Goal, LogEntry, MacroTotals, Nutrition, Profile, Target } from '../types';
+import type { Activity, DaySummary, Goal, LogEntry, MacroTotals, MicroKey, Micros, Nutrition, Profile, Target } from '../types';
 
 /** Below this a target deserves a gentle warning (never a block). */
 export const LOW_TARGET = 1200;
@@ -55,6 +55,13 @@ export function scaleNutrition(per100: Nutrition, amount: number): Nutrition {
   for (const key of ['protein', 'carbs', 'fat'] as const) {
     const value = per100[key];
     if (value !== undefined) scaled[key] = (value * amount) / 100;
+  }
+  if (per100.micros) {
+    const micros: Micros = {};
+    for (const [key, value] of Object.entries(per100.micros) as [MicroKey, number | undefined][]) {
+      if (value !== undefined) micros[key] = (value * amount) / 100;
+    }
+    scaled.micros = micros;
   }
   return scaled;
 }
