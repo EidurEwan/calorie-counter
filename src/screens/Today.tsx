@@ -207,7 +207,7 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
     <>
       <main className="page today">
         <div className="today-top">
-          <Wave color="var(--main)" />
+          <Wave color="var(--main)" whiteTop />
           <header className="page-head">
             <p className="brand"><img src={`${import.meta.env.BASE_URL}wordmark.svg`} alt="Caleroo" width="154" height="36" /></p>
             <Button className="icon-btn" aria-label="Settings" onClick={() => setOpen({ name: 'settings' })}><SettingsIcon /></Button>

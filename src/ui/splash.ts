@@ -1,5 +1,5 @@
 import { flushSync } from 'react-dom';
-import { glow, whiteTop } from './Goo';
+import { headerFill, veil } from './Goo';
 import { mix, part, smooth } from './liquid';
 import { circle, gooPath, roundRect, type Shape } from './metaballs';
 import { easeOut, holdMotion, reducedMotion } from './motion';
@@ -46,14 +46,13 @@ export const openRing = (c: number, R: number, w: number, open: number): Shape =
 export function leaveSplash(show: () => void): void {
   const el = splash();
   if (!el || el.dataset.leaving !== undefined) { show(); return; }
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#ffffff');
   if (reducedMotion() || document.visibilityState === 'hidden') { show(); el.remove(); return; }
   el.dataset.leaving = '';
   holdMotion(UNCOVERED * LEAVE_MS);
   flushSync(show);
 
   // The same for what is animated in CSS on this screen. Taken back once all of it has run.
-  const page = document.querySelector('main');
+  const page = document.querySelector('main'), whiteTop = !!page?.classList.contains('today');
   page?.style.setProperty('--hold', `${UNCOVERED * LEAVE_MS}ms`);
   setTimeout(() => page?.style.removeProperty('--hold'), LEAVE_MS + 900);
 
@@ -97,8 +96,8 @@ export function leaveSplash(show: () => void): void {
     ], 44, W, H, 8) || 'M0 0'}")`;
     const tint = smooth(part(t, 0.25, 0.66));
     const color = `rgb(${DARK.map((from, i) => Math.round(mix(from, MAIN[i]!, tint))).join()})`;
-    // The flat colour thins out over the fade that the block has.
-    field.style.background = `${whiteTop(tint)}, linear-gradient(rgb(from ${color} r g b / ${1 - tint}) 0 0), ${glow(color, `${bottom}px`)}`;
+    // The flat colour thins out over the fill that the block has.
+    field.style.background = `${whiteTop ? `${veil(tint)}, ` : ''}linear-gradient(rgb(from ${color} r g b / ${1 - tint}) 0 0), ${headerFill(color, bottom, whiteTop)}`;
 
     const p = smooth(part(t, 0.04, 0.7));
     const z = stage ? stage.width / ARCH.stage : 0;

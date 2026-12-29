@@ -13,7 +13,6 @@
 .setup-intro { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-3) var(--space-4); }
 .setup-intro p { grid-column: 1 / -1; }
 /* White would vanish where the colour has faded. */
-.setup-intro .sticker { background: var(--main); }
 
 .setup form { gap: var(--space-8); }
 .setup form > .button-row { margin-top: calc(-1 * var(--space-2)); }

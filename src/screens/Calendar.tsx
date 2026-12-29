@@ -65,7 +65,7 @@ export function Calendar({ profile, targets, today, start, onOpen }: Props) {
   return (
     <main className="page calendar">
       <div className="calendar-sheet">
-        <Wave color="var(--fat)" shape="b" />
+        <Wave color="var(--fat)" shape="b" whiteTop />
         <h1 ref={heading} tabIndex={-1}>Calendar</h1>
 
         <div className="month-nav">

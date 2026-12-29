@@ -1,15 +1,18 @@
-/* The very top of the screen is always white. A header fades up into it by itself (whiteTop in ui/Goo.tsx); once the page is
-   scrolled, this makes everything melt into it before it reaches the iPhone clock.
+/* Where the app itself runs behind the iPhone clock (the inset is 0 where it does not), scrolled content hides behind a strip
+   that is exactly as high. Nothing of it reaches below: only the headers of Today and the calendar fade, see headerFill in ui/Goo.tsx.
    Sits over pages, the nav bar and the toast; under the scanner (50) and dialogs. */
+html:has(.setup) { --top-color: var(--main); }
+html:has(.settings) { --top-color: var(--move); }
+html:has(.nutrients) { --top-color: var(--fat); }
+.scan-screen { --top-color: var(--main); }
 body::before, .scan-screen::before {
   content: '';
   position: fixed;
   inset: 0 0 auto;
   z-index: 4;
-  height: calc(env(safe-area-inset-top, 0px) + 36px);
-  background: linear-gradient(#fff env(safe-area-inset-top, 0px), rgb(255 255 255 / 0.74) calc(100% - 24px), rgb(255 255 255 / 0.26) calc(100% - 11px), rgb(255 255 255 / 0));
+  height: env(safe-area-inset-top, 0px);
+  background: var(--top-color, var(--bg));
   opacity: 0;
-  transition: opacity 0.2s ease-out;
   pointer-events: none;
 }
 body[data-scrolled]::before, .scan-screen[data-scrolled]::before { opacity: 1; }

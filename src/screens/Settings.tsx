@@ -62,7 +62,7 @@ export function Settings({ profile, targets, onChanged, onClose }: Props) {
           <Button variant="quiet" onClick={onClose}>Close</Button>
         </header>
         <div className="settings-about">
-          <Sticker emoji={goalEmoji(profile.goal)} tone="move" size="lg" />
+          <Sticker emoji={goalEmoji(profile.goal)} size="lg" />
           <dl>
             <div><dt>Goal</dt><dd>{goalLabel(profile.goal)}</dd></div>
             <div><dt>Weight</dt><dd>{formatAmount(profile.weightKg)} kg</dd></div>

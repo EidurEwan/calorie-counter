@@ -1,6 +1,6 @@
 .scan-screen {
   position: fixed; inset: 0; z-index: 50; overflow: hidden auto; -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain; background: var(--bg); color: var(--text);
+  overscroll-behavior: contain; background: var(--bg); box-shadow: 0 -100px var(--main); /* Up behind the clock. */ color: var(--text);
 }
 .scan-inner { display: flex; flex-direction: column; min-height: 100%; background: var(--bg); }
 .scan-column {

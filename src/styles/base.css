@@ -58,7 +58,8 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { background: var(--bg); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Shows above the page, behind the clock, on screens whose colour goes all the way up. The body covers the rest. */
+html { background: var(--top-color, var(--bg)); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 body {
   margin: 0;
