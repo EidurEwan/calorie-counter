@@ -78,6 +78,11 @@ const WAVES = {
 
 /** The coloured block at the top of a screen, with an edge that hangs like liquid. */
 export function Wave({ color, shape = 'a' }: { color: string; shape?: keyof typeof WAVES }) {
+  // The phone's own bar takes the colour of the screen too.
+  useLayoutEffect(() => {
+    const top = getComputedStyle(document.body).getPropertyValue('--top-color').trim();
+    if (top) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top);
+  }, [color]);
   return (
     <Goo
       className="wave" fill={color} k={44} deps={[shape]} run={{ key: 'in', ms: 620, covered: true }}

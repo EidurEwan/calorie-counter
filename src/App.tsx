@@ -29,6 +29,13 @@ export function App() {
 
   useEffect(() => { void load(); }, [load]);
   useEffect(warmUp, []);
+  useEffect(() => {
+    // For the fade under the iPhone clock, in styles/today.css.
+    const mark = () => document.body.toggleAttribute('data-scrolled', window.scrollY > 6);
+    mark();
+    window.addEventListener('scroll', mark, { passive: true });
+    return () => window.removeEventListener('scroll', mark);
+  }, []);
 
   switch (state.status) {
     case 'loading':
