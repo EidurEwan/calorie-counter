@@ -1,1 +1,0 @@
-var e=new URL(`foods-VeqF4orE.json`,import.meta.url).href;export{e as default};
