@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Profile, Target } from './types';
 import { getProfile, getTargets } from './lib/db';
+import { warmUp } from './lib/warm';
 import { Button } from './ui';
+import { leaveSplash, splashShown } from './ui/splash';
 import { Setup } from './screens/Setup';
 import { Today } from './screens/Today';
 
@@ -13,16 +15,20 @@ export function App() {
   const [state, setState] = useState<State>({ status: 'loading' });
 
   const load = useCallback(async () => {
+    let next: State;
     try {
       const [profile, targets] = await Promise.all([getProfile(), getTargets()]);
-      setState(profile && targets.length > 0 ? { status: 'ready', profile, targets } : { status: 'setup' });
+      next = profile && targets.length > 0 ? { status: 'ready', profile, targets } : { status: 'setup' };
     } catch (e) {
       console.error(e);
-      setState({ status: 'failed' });
+      next = { status: 'failed' };
     }
+    await splashShown();
+    leaveSplash(() => setState(next));
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(warmUp, []);
 
   switch (state.status) {
     case 'loading':

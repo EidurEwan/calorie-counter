@@ -119,7 +119,7 @@ function Backup({ onRestored }: { onRestored(): Promise<void> }) {
   async function save() {
     if (!ready) return;
     setMessage(undefined);
-    const backup = new File([ready], `calories-backup-${localDate()}.json`, { type: 'application/json' });
+    const backup = new File([ready], `caleroo-backup-${localDate()}.json`, { type: 'application/json' });
     let shared = false;
     if (navigator.canShare?.({ files: [backup] })) {
       try {

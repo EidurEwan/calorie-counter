@@ -20,6 +20,7 @@ body::before {
 .today { padding-top: 0; padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
 .today-top {
   position: relative;
+  overflow-x: clip; /* When the phone is turned, the arch is too wide until it is scaled again. */
   isolation: isolate;
   margin-inline: -1.25rem;
   padding: calc(0.75rem + env(safe-area-inset-top)) 1.25rem 2.5rem;
@@ -34,6 +35,10 @@ body::before {
 }
 .today-top .page-head > .btn { width: 48px; height: 48px; border: 0; border-radius: 50%; background: #fff; color: var(--text); transition: transform var(--time-press) ease-out; }
 .today-top .page-head > .btn:active { transform: scale(0.97); }
+/* The logo and name. The date below is still the heading of the screen. */
+.brand { display: flex; align-items: center; gap: 0.625rem; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+.brand img { border-radius: 22.5%; }
+.today-top > h1 { margin-top: 0.625rem; }
 .today-top > .notice { margin-top: 1rem; }
 
 /* The arch. Drawn on a fixed stage, which Dial.tsx scales to the width there is. */

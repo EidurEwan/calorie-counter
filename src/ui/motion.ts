@@ -7,6 +7,12 @@ export function reducedMotion(): boolean {
   return typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+let heldUntil = 0;
+/** Entrances that begin in the next `ms` wait until then, because the splash still covers them. */
+export function holdMotion(ms: number): void { heldUntil = performance.now() + ms; }
+/** When a movement asked for at `now` may begin. */
+export const startAt = (now: number): number => Math.max(now, heldUntil);
+
 /** Position in a staggered group, for the .rise and .pop classes. Later items share the last step, so long lists never lag. */
 export function step(index: number): CSSProperties {
   return { '--i': Math.min(index, 7) } as CSSProperties;
@@ -29,7 +35,7 @@ export function useCount(value: number, from?: number): number {
     const show = (n: number) => { current.current = n; setShown(n); };
     if (start === value) return;
     if (reducedMotion() || document.visibilityState === 'hidden') { show(value); return; }
-    const began = performance.now();
+    const began = startAt(performance.now());
     let frame = requestAnimationFrame(function tick(now) {
       const t = (now - began) / VALUE_MS;
       if (t >= 1) { show(value); return; }
@@ -73,7 +79,7 @@ export function useTween<T>(target: T, key: string, mix: (from: T, to: T, t: num
     if (reducedMotion() || document.visibilityState === 'hidden') { finish(); return; }
     const show = (state: T) => { shown.current = state; setMoving({ state }); };
     show(mix(start, target, 0));
-    const began = performance.now();
+    const began = startAt(performance.now());
     let frame = requestAnimationFrame(function tick(now) {
       const t = (now - began) / ms;
       if (t >= 1) { finish(); return; }

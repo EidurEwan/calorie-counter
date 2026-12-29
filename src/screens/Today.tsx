@@ -8,7 +8,7 @@ import { Button, Count, formatAmount, formatWhole } from '../ui';
 import { DayBudget } from '../ui/DayBudget';
 import { Sticker } from '../ui/Emoji';
 import { Goo, useSize, Wave } from '../ui/Goo';
-import { lastTap, mix, part, splash } from '../ui/liquid';
+import { mix, part } from '../ui/liquid';
 import { circle, melt, roundRect } from '../ui/metaballs';
 import { easeOut, popOut, reducedMotion, step, useTween } from '../ui/motion';
 import { AddSheet } from './AddSheet';
@@ -150,7 +150,6 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
   };
 
   const inCalendar = open?.name === 'calendar';
-  useSplash(open === undefined || open.name === 'add' || open.name === 'edit' ? date : open.name);
   const nav = (
     <NavBar
       // An earlier day is reached through the calendar, so that tab stays lit.
@@ -210,9 +209,10 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
         <div className="today-top">
           <Wave color="var(--main)" />
           <header className="page-head">
-            <h1>{heading}</h1>
+            <p className="brand"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="40" height="40" />Caleroo</p>
             <Button className="icon-btn" aria-label="Settings" onClick={() => setOpen({ name: 'settings' })}><SettingsIcon /></Button>
           </header>
+          <h1>{heading}</h1>
           {failed && (
             <div role="alert" className="notice">
               <p>{shown ? 'The latest changes couldn’t be loaded.' : 'Today’s log couldn’t be loaded.'}</p>
@@ -286,20 +286,6 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
       )}
     </>
   );
-}
-
-/** Opening another screen or day sends a drop of its colour from the tapped place into its top block. */
-function useSplash(screen: string) {
-  const last = useRef(screen);
-  useLayoutEffect(() => {
-    if (last.current === screen) return;
-    last.current = screen;
-    const tap = lastTap(), wave = document.querySelector('.wave')?.getBoundingClientRect();
-    // From inside the block there is no way to go.
-    if (!tap || !wave || tap.y < wave.bottom + 24) return;
-    const color = getComputedStyle(document.body).getPropertyValue('--top-color');
-    return splash(tap, { x: mix(tap.x, wave.left + wave.width / 2, 0.25), y: wave.bottom - 58 }, color, { r: 22, ms: 520 });
-  }, [screen]);
 }
 
 /** The bar's bulge, seen from the message above it: how far down its middle is, and its radius. See NavBar.tsx. */
@@ -378,7 +364,7 @@ function Thread({ list, entries }: { list: RefObject<HTMLOListElement | null>; e
   const byId = new Map(entries.map((e) => [e.id, e]));
   return (
     <Goo
-      className="thread" k={18} deps={[shown]} shapes={() => threadShapes(shown, BEAD)}
+      className="thread fade" k={18} deps={[shown]} shapes={() => threadShapes(shown, BEAD)}
       fill={() => melt('to bottom', shown.map((b) => ({ color: tone(byId.get(b.id)), from: b.y - BEAD + 4, to: b.y + BEAD - 4 })))}
     />
   );

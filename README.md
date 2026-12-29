@@ -1,4 +1,4 @@
-# Calorie counter
+# Caleroo
 
 A personal calorie counter for iPhone, installed from Safari with Share > Add to Home Screen.
 

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from 'react';
 import { circle, gooPath, type Shape } from './metaballs';
-import { easeOut, reducedMotion } from './motion';
+import { easeOut, reducedMotion, startAt } from './motion';
 
 /** The part of 0 to 1 that lies between `from` and `to`, itself as 0 to 1. For moves that overlap. */
 export const part = (t: number, from: number, to: number) => Math.min(1, Math.max(0, (t - from) / (to - from)));
@@ -10,11 +10,11 @@ export const smooth = (t: number) => t * t * (3 - 2 * t);
 const still = () => reducedMotion() || document.visibilityState === 'hidden';
 
 /** Calls `draw` with 0 to 1 over `ms`, always ending on exactly 1. Returns a function that stops it. */
-function run(ms: number, delay: number, draw: (t: number) => void, done?: () => void): () => void {
+function run(ms: number, delay: number, draw: (t: number) => void, done?: () => void, held = true): () => void {
   let began: number | undefined;
   draw(0);
   let frame = requestAnimationFrame(function tick(now) {
-    began ??= now + delay;
+    began ??= (held ? startAt(now) : now) + delay;
     const t = Math.min(1, Math.max(0, (now - began) / ms));
     draw(t);
     if (t < 1) frame = requestAnimationFrame(tick);
@@ -23,16 +23,16 @@ function run(ms: number, delay: number, draw: (t: number) => void, done?: () => 
   return () => cancelAnimationFrame(frame);
 }
 
-export interface Run { /** Runs again whenever this changes. */ key: string | number; ms: number; delay?: number }
+export interface Run { /** Runs again whenever this changes. */ key: string | number; ms: number; delay?: number; /** Moves even while the splash covers it. */ covered?: boolean }
 
 /** 0 to 1 when the component appears and whenever the key changes. Always 1 without motion. `first` until the key changes. */
-export function useRun({ key, ms, delay = 0 }: Run): { t: number; first: boolean } {
+export function useRun({ key, ms, delay = 0, covered }: Run): { t: number; first: boolean } {
   const [state, setState] = useState(() => ({ key, t: still() ? 1 : 0, first: true }));
   useLayoutEffect(() => {
     const first = state.first && state.key === key;
     const show = (t: number) => setState({ key, t, first });
     if (still()) { show(1); return; }
-    return run(ms, delay, show);
+    return run(ms, delay, show, undefined, !covered);
   }, [key]);
   return state;
 }
@@ -90,16 +90,6 @@ export function splash(from: { x: number; y: number }, to: { x: number; y: numbe
   const stop = pour(el, area, 30, ms, (t) => dropShapes(a, b, r, t), () => el.remove());
   return () => { stop(); el.remove(); };
 }
-
-const TAP_MS = 700;
-let tap: { x: number; y: number; at: number } | undefined;
-if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', (e) => { tap = { x: e.clientX, y: e.clientY, at: performance.now() }; }, { capture: true, passive: true });
-  // A key press has no place on the screen, so nothing should flow from an old tap.
-  window.addEventListener('keydown', () => { tap = undefined; }, { capture: true, passive: true });
-}
-/** Where the screen was tapped just now, in viewport coordinates. */
-export const lastTap = () => (tap && performance.now() - tap.at < TAP_MS ? tap : undefined);
 
 /** One filled pill turning into another: it gathers, stretches across on a neck, snaps and spreads. */
 export function flowShapes(a: Box, b: Box, radius: number, rounded: (x: number, y: number, w: number, h: number, r: number) => Shape, t: number): Shape[] {

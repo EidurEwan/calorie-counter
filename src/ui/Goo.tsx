@@ -80,7 +80,7 @@ const WAVES = {
 export function Wave({ color, shape = 'a' }: { color: string; shape?: keyof typeof WAVES }) {
   return (
     <Goo
-      className="wave" fill={color} k={44} deps={[shape]} run={{ key: 'in', ms: 620 }}
+      className="wave" fill={color} k={44} deps={[shape]} run={{ key: 'in', ms: 620, covered: true }}
       shapes={(w, h, t) => [
         roundRect(-80, -200, w + 160, h + 166, 8),
         // They run down out of the block, one after the other, and swing back a little.

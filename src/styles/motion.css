@@ -10,13 +10,13 @@
   --stagger: 35ms;
 }
 /* Blocks and rows settle upwards when a screen or step opens. Order comes from step(). */
-.rise { animation: rise var(--time-enter) calc(var(--i, 0) * var(--stagger)) var(--ease-out) backwards; }
+.rise { animation: rise var(--time-enter) calc(var(--hold, 0ms) + var(--i, 0) * var(--stagger)) var(--ease-out) backwards; }
 @keyframes rise { from { transform: translateY(14px); opacity: 0; } }
 /* Stickers land with a small bounce. */
-.pop { animation: pop 0.36s calc(var(--i, 0) * var(--stagger)) var(--ease-pop) backwards; }
+.pop { animation: pop 0.36s calc(var(--hold, 0ms) + var(--i, 0) * var(--stagger)) var(--ease-pop) backwards; }
 @keyframes pop { from { transform: scale(0.4); opacity: 0; } }
 /* A quick answer to a tap on something that stays in place. */
 .wiggle { animation: wiggle 0.4s var(--ease-out); }
 @keyframes wiggle { 25% { transform: rotate(-9deg); } 60% { transform: rotate(6deg); } }
-.fade { animation: fade 0.2s ease-out backwards; }
+.fade { animation: fade 0.2s var(--hold, 0ms) ease-out backwards; }
 @keyframes fade { from { opacity: 0; } }
