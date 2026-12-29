@@ -1,5 +1,5 @@
 import { flushSync } from 'react-dom';
-import { glow } from './Goo';
+import { glow, whiteTop } from './Goo';
 import { mix, part, smooth } from './liquid';
 import { circle, gooPath, roundRect, type Shape } from './metaballs';
 import { easeOut, holdMotion, reducedMotion } from './motion';
@@ -17,7 +17,6 @@ const LEAVE_MS = 820;
 /** From here on the first screen starts to move. Before, the splash is in the way. */
 const UNCOVERED = 0.56;
 const DARK = [74, 44, 168], MAIN = [201, 182, 255];
-const MAIN_COLOR = '#c9b6ff';
 
 /** The C in public/icon.svg, on its canvas of 512: ring, half its width, balls at its ends, and half of its opening. */
 const LOGO = { x: 268, y: 256, R: 122, w: 52, end: 62, k: 30, open: (46 * Math.PI) / 180 };
@@ -47,7 +46,7 @@ export const openRing = (c: number, R: number, w: number, open: number): Shape =
 export function leaveSplash(show: () => void): void {
   const el = splash();
   if (!el || el.dataset.leaving !== undefined) { show(); return; }
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', MAIN_COLOR);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#ffffff');
   if (reducedMotion() || document.visibilityState === 'hidden') { show(); el.remove(); return; }
   el.dataset.leaving = '';
   holdMotion(UNCOVERED * LEAVE_MS);
@@ -99,7 +98,7 @@ export function leaveSplash(show: () => void): void {
     const tint = smooth(part(t, 0.25, 0.66));
     const color = `rgb(${DARK.map((from, i) => Math.round(mix(from, MAIN[i]!, tint))).join()})`;
     // The flat colour thins out over the fade that the block has.
-    field.style.background = `linear-gradient(rgb(from ${color} r g b / ${1 - tint}) 0 0), ${glow(color, `${bottom}px`)}`;
+    field.style.background = `${whiteTop(tint)}, linear-gradient(rgb(from ${color} r g b / ${1 - tint}) 0 0), ${glow(color, `${bottom}px`)}`;
 
     const p = smooth(part(t, 0.04, 0.7));
     const z = stage ? stage.width / ARCH.stage : 0;

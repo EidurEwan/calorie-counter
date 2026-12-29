@@ -81,17 +81,20 @@ export const glow = (color: string, h: string) =>
   `radial-gradient(175% calc(${h} * 1.04) at 8% calc(${h} * -0.04), ${[[100, 26], [89, 42], [68, 60], [50, 78], [42, 94]]
     .map(([much, at]) => `color-mix(in srgb, ${color} ${much}%, #fff) ${at}%`).join()})`;
 
+/** The very top of a header is white, behind the phone's clock, and lets the colour through by the title. Also in ui/splash.ts, where it comes in. */
+export const whiteTop = (much = 1) => {
+  const top = 'env(safe-area-inset-top, 0px)', white = (alpha: number) => `rgb(255 255 255 / ${alpha * much})`;
+  return `linear-gradient(${white(1)} calc(${top} * 0.5), ${white(0.75)} calc(${top} * 0.75 + 12px), ${white(0.25)} calc(${top} + 28px), ${white(0)} calc(${top} + 56px))`;
+};
+
 /** The coloured block at the top of a screen, with an edge that hangs like liquid. */
 export function Wave({ color, shape = 'a' }: { color: string; shape?: keyof typeof WAVES }) {
-  // The phone's own bar takes the colour of the screen too.
-  useLayoutEffect(() => {
-    const top = getComputedStyle(document.body).getPropertyValue('--top-color').trim();
-    if (top) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top);
-  }, [color]);
+  // The phone's own bar is white like the top of the screen.
+  useLayoutEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#ffffff'); }, []);
   return (
     <Goo
       className="wave" k={44} deps={[shape]}
-      fill={(_, h) => glow(color, `${h}px`)}
+      fill={(_, h) => `${whiteTop()}, ${glow(color, `${h}px`)}`}
       run={{ key: 'in', ms: 620, covered: true }}
       shapes={(w, h, t) => [
         roundRect(-80, -200, w + 160, h + 166, 8),

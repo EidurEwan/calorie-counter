@@ -1,21 +1,7 @@
-/* The layer's own colour fills the strip behind the iPhone clock and shows when pulled down. Pulled up, it is white. */
 .scan-screen {
   position: fixed; inset: 0; z-index: 50; overflow: hidden auto; -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain; background: linear-gradient(transparent 50%, var(--bg) 0) var(--main); color: var(--text);
+  overscroll-behavior: contain; background: var(--bg); color: var(--text);
 }
-/* What scrolls up melts away behind the clock, as on the other screens (today.css). */
-.scan-screen::before {
-  content: '';
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 1;
-  height: calc(env(safe-area-inset-top, 0px) + min(44px, env(safe-area-inset-top, 0px)));
-  background: linear-gradient(var(--main) 50%, color-mix(in srgb, var(--main) 74%, transparent) 67%, color-mix(in srgb, var(--main) 26%, transparent) 85%, transparent);
-  opacity: 0;
-  transition: opacity 0.2s ease-out;
-  pointer-events: none;
-}
-.scan-screen[data-scrolled]::before { opacity: 1; }
 .scan-inner { display: flex; flex-direction: column; min-height: 100%; background: var(--bg); }
 .scan-column {
   display: flex; flex-direction: column; gap: var(--space-4); max-width: 480px; margin: 0 auto;
@@ -37,7 +23,7 @@
 .scan-block .scan-close:disabled { color: var(--text); }
 .scan-subtitle { font-size: var(--size-xl); }
 .scan-muted { color: var(--muted); font-size: var(--size-sm); }
-.scan-brand { margin-top: var(--space-1); color: var(--muted); font-size: var(--size-sm); }
+.scan-brand { margin-top: var(--space-1); font-size: var(--size-sm); }
 
 /* Each step's content rises onto the colour, which itself never moves. */
 .scan-title, .scan-brand, .scan-total, .scan-view, .scan-item, .scan-why > :last-child, .scan-moment > p, .scan-notice > *,

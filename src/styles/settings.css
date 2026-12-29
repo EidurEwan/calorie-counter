@@ -1,6 +1,4 @@
 /* Setup and settings */
-body:has(.setup) { --top-color: var(--main); }
-body:has(.settings) { --top-color: var(--move); }
 
 /* The block of colour each of these pages opens with: edge to edge, and up behind the clock. Its bottom padding is
    room for the edge that hangs from it. */

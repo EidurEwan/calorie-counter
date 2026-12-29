@@ -1,5 +1,4 @@
 /* Calendar */
-body:has(.calendar) { --top-color: var(--fat); }
 .calendar {
   /* A logged day: deeper than the header, so it shows on the full mint as well as on white. Also in Calendar.tsx. */
   --logged: #6fcbb8;
