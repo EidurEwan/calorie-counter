@@ -1,4 +1,5 @@
 import { flushSync } from 'react-dom';
+import { glow } from './Goo';
 import { mix, part, smooth } from './liquid';
 import { circle, gooPath, roundRect, type Shape } from './metaballs';
 import { easeOut, holdMotion, reducedMotion } from './motion';
@@ -72,11 +73,11 @@ export function leaveSplash(show: () => void): void {
     </defs>
     <g><g clip-path="url(#splash-c)">
       <g><path fill="url(#splash-m)" d="M-400-400h800v800h-800z"/><circle cx="${ex}" cy="${-ey}" r="66" fill="#ffb1c8"/><circle cx="${ex}" cy="${ey}" r="66" fill="#a5e8db"/></g>
-      <path fill="#fff" d="M0 0h${2 * c}v${2 * c}H0z"/>
+      <path fill="#ded5f4" d="M0 0h${2 * c}v${2 * c}H0z"/>
     </g></g>`;
   const outline = svg.querySelector('clipPath path')!;
   const [turned, , colors] = svg.querySelectorAll('g');
-  const white = svg.querySelector<SVGPathElement>('path[fill="#fff"]')!;
+  const white = svg.querySelector<SVGPathElement>('path[fill="#ded5f4"]')!;
 
   const draw = (t: number) => {
     // Measured every time: the block grows when the day's figures come in.
@@ -96,7 +97,9 @@ export function leaveSplash(show: () => void): void {
       circle(across(0.785), bottom - 62 + hang(0.08), 52),
     ], 44, W, H, 8) || 'M0 0'}")`;
     const tint = smooth(part(t, 0.25, 0.66));
-    field.style.background = `rgb(${DARK.map((from, i) => Math.round(mix(from, MAIN[i]!, tint))).join()})`;
+    const color = `rgb(${DARK.map((from, i) => Math.round(mix(from, MAIN[i]!, tint))).join()})`;
+    // The flat colour thins out over the fade that the block has.
+    field.style.background = `linear-gradient(rgb(from ${color} r g b / ${1 - tint}) 0 0), ${glow(color, `${bottom}px`)}`;
 
     const p = smooth(part(t, 0.04, 0.7));
     const z = stage ? stage.width / ARCH.stage : 0;

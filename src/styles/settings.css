@@ -2,36 +2,33 @@
 body:has(.setup) { --top-color: var(--main); }
 body:has(.settings) { --top-color: var(--move); }
 
-/* The block of colour each of these pages opens with: edge to edge, and up behind the clock. */
+/* The block of colour each of these pages opens with: edge to edge, and up behind the clock. Its bottom padding is
+   room for the edge that hangs from it. */
+.setup, .settings { gap: 0; padding-top: calc(var(--space-4) + env(safe-area-inset-top)); }
 .form-opening {
-  margin: calc(-1.25rem - env(safe-area-inset-top)) -1.25rem 0;
+  margin: calc(-1 * var(--space-4) - env(safe-area-inset-top)) calc(-1 * var(--space-5)) var(--space-5);
   position: relative;
   isolation: isolate;
-  padding: calc(1.25rem + env(safe-area-inset-top)) 1.25rem 3rem;
+  padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-5) var(--space-12);
 }
-.setup-intro {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 1.125rem 1rem;
-  padding-top: calc(1.25rem + env(safe-area-inset-top));
-}
-.setup-intro h1 { font-size: 2.25rem; line-height: 1.1; letter-spacing: -0.03em; }
+.setup h1, .settings h1 { font-size: var(--size-title); line-height: 1.15; letter-spacing: -0.03em; }
+.setup-intro { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-3) var(--space-4); }
 .setup-intro p { grid-column: 1 / -1; }
+/* White would vanish where the colour has faded. */
+.setup-intro .sticker { background: var(--main); }
 
-.setup-group { display: grid; gap: 1.5rem; }
-.setup-topic legend { font-size: 1.5rem; font-weight: 600; line-height: 1.25; }
-.setup-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.setup form { gap: var(--space-8); }
+.setup form > .button-row { margin-top: calc(-1 * var(--space-2)); }
+.setup-group { display: grid; gap: var(--space-5); }
+.setup-topic legend { margin-bottom: var(--space-3); font-size: var(--size-xl); font-weight: 600; line-height: 1.25; }
+.setup-topic .choice > .hint { margin: calc(-1 * var(--space-1)) 0 var(--space-1); }
+.setup-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 
-/* A figure to type, on the colour of what it counts. Also leads quick add and exercise. */
-.figure-block { position: relative; isolation: isolate; gap: 0.875rem; padding: 18px; }
-.figure-block > label { display: flex; align-items: center; gap: 0.75rem; font-size: 1.25rem; font-weight: 600; line-height: 1.25; }
-.figure-block .hint { color: var(--text); }
-.figure-block .field-suffix { padding-right: 1.125rem; font-size: 1.125rem; }
-.figure-block input[inputmode] { padding-left: 1.125rem; }
-.setup .stack:has(.setup-result) { gap: 1rem; }
-.setup .setup-result input { min-height: 76px; font-size: 2.75rem; letter-spacing: -0.03em; }
-.setup .setup-result-main input { min-height: 92px; font-size: 3.75rem; letter-spacing: -0.04em; }
-.setup .setup-result ~ .button-row { margin-top: 0.75rem; }
+.setup .stack:has(.setup-result) { gap: var(--space-4); }
+.setup .setup-result input { min-height: 64px; font-size: var(--figure-md); letter-spacing: -0.03em; }
+.setup .setup-result-main input { min-height: 92px; font-size: var(--figure-lg); letter-spacing: -0.04em; }
+.setup .setup-result > .hint { margin-top: calc(-1 * var(--space-1)); }
+.setup .setup-result ~ .button-row { margin-top: var(--space-2); }
 
 /* Blocks under the colour rise in turn, and each sticker lands with its own block. */
 .setup > form > *, .settings > section:first-of-type > *, .settings > section + section {
@@ -50,56 +47,40 @@ body:has(.settings) { --top-color: var(--move); }
 @keyframes confirm { from { transform: scale(0.94); opacity: 0; } }
 
 /* Settings */
-.settings { display: grid; gap: 2rem; align-content: start; }
-.settings h1 { font-size: 2.25rem; line-height: 1.1; letter-spacing: -0.03em; }
-.settings h2 { font-size: 1.5rem; }
-.settings-opening { display: grid; gap: 1.25rem; }
+.settings { display: grid; align-content: start; }
+.settings h2 { font-size: var(--size-xl); }
+.settings-opening { display: grid; gap: var(--space-4); }
 .settings-opening .btn { color: var(--text); }
-.settings-about { display: flex; align-items: center; gap: 1rem; }
-.settings-about dl { display: flex; flex: 1; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1rem; min-width: 0; }
-.settings-about dt { font-size: 0.875rem; }
-.settings-about dd { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.settings > section + section { padding-top: 2rem; border-top: 2px solid var(--edge-soft); }
-.settings-actions { display: grid; gap: 0.75rem; }
-.settings-pair { display: grid; grid-template-columns: 1.4fr 1fr; gap: 0.5rem; }
-.settings-figure { padding: 0.875rem 0 0.875rem 1.25rem; }
-.settings-figure dt { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; font-weight: 500; }
-.settings-figure .sticker { width: 36px; height: 36px; font-size: 1.1875rem; }
-.settings-figure dd { font-size: 2.75rem; font-weight: 600; line-height: 1.05; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-.settings-figure dd { white-space: nowrap; }
-.settings-figure dd span { font-size: 1rem; font-weight: 500; letter-spacing: 0; }
+.settings-about { display: flex; align-items: center; gap: var(--space-3); }
+.settings-about dl { display: flex; flex: 1; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-4); min-width: 0; }
+.settings-about dt { font-size: var(--size-sm); }
+.settings-about dd { font-size: var(--size-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.settings > section { gap: var(--space-3); }
+.settings > section + section { margin-top: var(--space-8); padding-top: var(--space-8); border-top: 2px solid var(--edge-soft); }
+.settings-actions, .settings-pair { display: grid; gap: var(--space-3); margin-top: var(--space-1); }
+.settings-pair { grid-template-columns: 1fr auto; align-items: center; }
+.settings-figure { padding: var(--space-4) 0 var(--space-4) var(--space-5); }
+.settings-figure dt { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-1); font-weight: 500; }
+.settings-figure dd { display: flex; align-items: baseline; gap: var(--space-1); font-size: var(--figure-md); font-weight: 600; line-height: 1.05; letter-spacing: -0.04em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.settings-figure dd span { font-size: var(--size-md); font-weight: 500; letter-spacing: 0; }
 @media (max-width: 350px) {
-  .settings-figure { padding-left: 0.75rem; }
-  .settings-figure dt { gap: 0.25rem; font-size: 0.9375rem; }
+  .setup .button-row .btn { padding-inline: var(--space-4); }
+  .settings-figure { padding-left: var(--space-4); }
+  .settings-figure dt { gap: var(--space-1); font-size: 0.875rem; }
   .settings-figure .sticker { width: 28px; height: 28px; font-size: 0.9375rem; }
   .settings-figure dd { font-size: 2rem; }
+  .settings-figure dd span { font-size: 0.875rem; }
 }
-.settings-title { display: flex; align-items: center; gap: 0.75rem; }
 .settings-status {
   display: flex;
   align-items: flex-start;
-  gap: 0.625rem;
-  padding: 0.875rem 1rem;
+  gap: var(--space-2);
+  padding: var(--space-4);
   border-radius: var(--radius);
   background: var(--well);
   font-weight: 500;
+  text-wrap: balance;
 }
 .settings-status.done { background: var(--main-soft); }
 .settings-status .icon { flex: none; color: var(--muted); }
 .settings-status.done .icon { color: var(--accent); }
-
-/* Name and figure rows */
-.rows > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.625rem 0; }
-.rows > div + div { border-top: 2px solid var(--edge-soft); }
-.rows dt { color: var(--muted); }
-.rows dd { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
-.more-nutrients { padding-inline: 1rem; border: 0; border-radius: 24px; background: var(--fat-soft); }
-.more-nutrients .rows { padding-bottom: 0.5rem; }
-.more-nutrients[open] > .rows { animation: unfold 0.25s var(--ease-out); }
-@keyframes unfold { from { transform: translateY(-10px); opacity: 0; } }
-.more-nutrients .rows > div { border-top: 2px solid var(--fat); }
-.more-nutrients .rows dt { color: var(--text); }
-
-/* Edit sheet */
-.entry-remove { display: grid; justify-items: center; margin-top: 0.25rem; padding-top: 0.75rem; border-top: 2px solid var(--edge-soft); }
-.entry-remove .btn:not(:disabled) { color: var(--error); }

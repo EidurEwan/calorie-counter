@@ -192,17 +192,20 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
 
   const errorLine = error && <p className="scan-error" role="alert">{error}</p>;
 
-  /** Every step is a block of colour with the title, then white. `plain` keeps the top white, for steps that bring their own block. The columns are keyed, so each step's content arrives while the colour stays put. */
-  const screen = (title: string, top: ReactNode, rest: ReactNode, plain = false) => (
-    <div className={plain ? 'scan-inner scan-plain' : 'scan-inner'}>
+  /** Every step is a block of colour with the title, then white. `named` is for the name of a food, with `top` right under it. The columns are keyed, so each step's content arrives while the colour stays put. */
+  const screen = (title: string, top: ReactNode, rest: ReactNode, named = false) => (
+    <div className={named ? 'scan-inner scan-named' : 'scan-inner'}>
       <div className="scan-block">
-        {!plain && <Wave color="var(--main)" />}
+        <Wave color="var(--main)" />
         <div key={step.kind} className="scan-column">
           <div className="scan-top">
-            <h2 ref={heading} tabIndex={-1} className="scan-title">{title}</h2>
+            <div className="scan-name">
+              <h2 ref={heading} tabIndex={-1} className="scan-title">{title}</h2>
+              {named && top}
+            </div>
             <Button variant="quiet" className="scan-close" disabled={busy} onClick={close}>Close</Button>
           </div>
-          {top}
+          {!named && top}
         </div>
       </div>
       <div className="scan-rest">
@@ -316,8 +319,8 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
                 <Button variant="quiet" disabled={busy} onClick={() => go({ kind: 'edit', food, amount })}>Edit details</Button>
                 <Button variant="quiet" disabled={busy} onClick={() => backToScan(food.barcode)}>Skip this item</Button>
               </div>
+              {food.source === 'openfoodfacts' && <p className="scan-muted">Product data from Open Food Facts</p>}
             </div>
-            {food.source === 'openfoodfacts' && <p className="scan-muted">Product data from Open Food Facts</p>}
           </>,
           true,
         );
@@ -374,7 +377,10 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
   }
 
   return (
-    <div className={step.kind === 'portion' ? 'scan-screen scan-screen-plain' : 'scan-screen'} role="dialog" aria-modal="true" aria-label="Scan food">
+    <div
+      className="scan-screen" role="dialog" aria-modal="true" aria-label="Scan food"
+      onScroll={(e) => { if (e.target === e.currentTarget) e.currentTarget.toggleAttribute('data-scrolled', e.currentTarget.scrollTop > 6); }}
+    >
       <DayBudget value={budget}>{body()}</DayBudget>
       {asking && (
         <Sheet title="Close without logging?" onClose={() => setAsking(false)}>

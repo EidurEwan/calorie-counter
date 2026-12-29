@@ -11,6 +11,8 @@ body::before {
   height: env(safe-area-inset-top, 0px);
   background: var(--top-color);
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
 }
 /* Below it the colour fades out, so scrolled content melts into it. At the top of a page it would tint the header. */
 body::after {
@@ -24,19 +26,20 @@ body::after {
   transition: opacity 0.2s ease-out;
   pointer-events: none;
 }
-body[data-scrolled]::after { opacity: 1; }
+body[data-scrolled]::before, body[data-scrolled]::after { opacity: 1; }
 
 /* Only a load that takes a while shows its message. */
 .loading-note { animation: fade 0.3s 0.4s ease-out backwards; }
 
 /* Today */
-.today { padding-top: 0; padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
+/* The bar is 104px high, bulge included. */
+.today { padding-top: 0; padding-bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + 104px + var(--space-6)); }
 .today-top {
   position: relative;
   overflow-x: clip; /* When the phone is turned, the arch is too wide until it is scaled again. */
   isolation: isolate;
-  margin-inline: -1.25rem;
-  padding: calc(0.75rem + env(safe-area-inset-top)) 1.25rem 2.5rem;
+  margin-inline: calc(-1 * var(--space-5));
+  padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-5) var(--space-12);
 }
 /* Keeps the block going when the page is pulled down past its top. */
 .today-top::before {
@@ -46,18 +49,18 @@ body[data-scrolled]::after { opacity: 1; }
   height: 50vh;
   background: var(--main);
 }
-.today-top .page-head > .btn { width: 48px; height: 48px; border: 0; border-radius: 50%; background: #fff; color: var(--text); transition: transform var(--time-press) ease-out; }
+.today-top .page-head > .btn { width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--hollow); color: var(--text); transition: transform var(--time-press) ease-out; }
 .today-top .page-head > .btn:active { transform: scale(0.97); }
 /* The logo and name. The date below is still the heading of the screen. */
 .brand img { display: block; }
-.today-top > h1 { margin-top: 0.625rem; }
-.today-top > .notice { margin-top: 1rem; }
+.today-top > h1 { margin-top: var(--space-4); font-size: var(--size-xl); }
+.today-top > .notice { margin-top: var(--space-3); }
 
 /* The arch. Drawn on a fixed stage, which Dial.tsx scales to the width there is. */
-.dial { position: relative; width: min(100%, 350px); aspect-ratio: 350 / 190; margin: 0.5rem auto 0; }
+.dial { position: relative; width: min(100%, 350px); aspect-ratio: 350 / 190; margin: var(--space-2) auto 0; }
 .dial-stage { position: absolute; top: 0; left: 0; isolation: isolate; transform-origin: 0 0; }
 .dial svg { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; }
-.dial-track { fill: none; stroke: #fff; stroke-linecap: round; }
+.dial-track { fill: none; stroke: var(--hollow); stroke-linecap: round; }
 .dial-chain { position: absolute; inset: 0; z-index: -1; isolation: isolate; }
 .dial-ball { position: absolute; display: grid; place-items: center; border-radius: 50%; background: #fff; }
 
@@ -67,8 +70,8 @@ body[data-scrolled]::after { opacity: 1; }
 .dial-number-long { font-size: 48px; }
 .dial-label { margin-top: 4px; font-size: 16px; font-weight: 500; white-space: nowrap; }
 
-.figures { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 0.625rem; text-align: center; }
-.figures dt { font-size: 0.9375rem; }
+.figures { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: var(--space-3); text-align: center; }
+.figures dt { font-size: var(--size-sm); }
 @media (max-width: 350px) { .figures dt { font-size: 0.8125rem; } }
 /* The key to the arch: the chain is eaten, white is what is left of the target. */
 .figures > div:nth-child(-n + 2) dt::before {
@@ -76,23 +79,26 @@ body[data-scrolled]::after { opacity: 1; }
   display: inline-block;
   width: 0.75rem;
   height: 0.75rem;
-  margin-right: 0.375rem;
+  margin-right: var(--space-1);
   border-radius: 50%;
   background: var(--accent);
   vertical-align: -0.0625rem;
 }
-.figures > div:nth-child(2) dt::before { background: #fff; }
-.figures dd { font-size: 1.25rem; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.figures > div:nth-child(2) dt::before { background: var(--hollow); }
+.figures dd { font-size: var(--size-lg); font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
 
 /* Macros */
-.macro-panel { display: grid; gap: 0.75rem; margin-top: 0.75rem; }
-.average { margin-top: 1.25rem; color: var(--muted); font-size: 0.9375rem; text-wrap: pretty; }
+.macro-panel { display: grid; gap: var(--space-2); margin-top: var(--space-5); }
+.average { margin-top: var(--space-4); color: var(--muted); font-size: var(--size-sm); text-wrap: pretty; }
 .average strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* Timeline: a plain list on a gooey thread. The lines start level with the names, past the stickers. */
-.timeline-section { margin-top: 0.75rem; }
-.timeline-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.timeline-head .btn { display: flex; align-items: center; gap: 0.125rem; margin-right: -0.75rem; font-size: 0.9375rem; }
+/* The button beside the heading is taller than it by 8px above and below. With that, --space-8. */
+.timeline-section { margin-top: var(--space-6); }
+.timeline-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.timeline-head h2 { font-size: var(--size-xl); }
+.timeline-head .btn { display: flex; align-items: center; gap: 2px; margin-right: calc(-1 * var(--space-3)); }
+@media (max-width: 350px) { .timeline-head { gap: 0; } .timeline-head .btn { font-size: var(--size-sm); } }
 .timeline-head .icon { stroke-width: 2.2; }
 .timeline-box { position: relative; isolation: isolate; }
 .goo.thread { right: auto; width: 44px; }
@@ -103,10 +109,9 @@ body[data-scrolled]::after { opacity: 1; }
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
   grid-template-rows: auto 1fr;
-  column-gap: 0.75rem;
+  column-gap: var(--space-3);
   width: 100%;
-  min-height: 66px;
-  padding: 0.6875rem 0;
+  padding: var(--space-3) 0;
   border: 0;
   border-radius: 16px;
   background: none;
@@ -115,21 +120,22 @@ body[data-scrolled]::after { opacity: 1; }
   transition: transform var(--time-press) ease-out;
 }
 .entry:active { transform: scale(0.97); }
-.entry-sticker { grid-area: 1 / 1 / span 2; }
+/* As tall as the sticker, not the row: the thread centres its beads on it. */
+.entry-sticker { grid-area: 1 / 1 / span 2; display: grid; align-self: start; }
 .entry-sticker .sticker { background: none; }
 .entry-name { grid-area: 1 / 2 / span 2; align-self: center; font-weight: 500; line-height: 1.375; overflow-wrap: anywhere; text-wrap: pretty; }
-.entry-detail { display: block; color: var(--muted); font-size: 0.875rem; }
-.entry-name .entry-detail { margin-top: 0.125rem; font-weight: 400; font-variant-numeric: tabular-nums; }
-.entry-kcal { grid-area: 1 / 3; text-align: right; font-size: 1.125rem; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.entry-unit { color: var(--muted); font-size: 0.875rem; font-weight: 400; }
-.entry-time { grid-area: 2 / 3; margin-top: 0.125rem; text-align: right; color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.entry-detail { display: block; color: var(--muted); font-size: var(--size-sm); }
+.entry-name .entry-detail { margin-top: 2px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.entry-kcal { grid-area: 1 / 3; text-align: right; font-size: var(--size-lg); font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.entry-unit { color: var(--muted); font-size: var(--size-sm); font-weight: 400; }
+.entry-time { grid-area: 2 / 3; margin-top: 2px; text-align: right; color: var(--muted); font-size: var(--size-sm); font-variant-numeric: tabular-nums; }
 .empty-blob { position: relative; isolation: isolate; display: grid; place-items: center; width: 190px; height: 124px; font-size: 3.625rem; }
-.timeline-empty { display: grid; justify-items: center; gap: 0.875rem; padding: 0.25rem 1.25rem 0; text-align: center; text-wrap: balance; }
+.timeline-empty { display: grid; justify-items: center; gap: var(--space-3); padding: 0 var(--space-5); text-align: center; text-wrap: balance; }
 
 /* Navigation: a solid dark bar that bulges up around the add button. The bar itself starts 32px down, see NavBar.tsx. */
 .nav-bar {
   position: fixed;
-  inset: auto 1.25rem max(1rem, env(safe-area-inset-bottom));
+  inset: auto var(--space-5) max(var(--space-4), env(safe-area-inset-bottom));
   z-index: 2;
   max-width: 440px;
   margin: 0 auto;
@@ -141,7 +147,7 @@ body[data-scrolled]::after { opacity: 1; }
   position: fixed;
   inset: auto 0 0;
   z-index: -1;
-  height: calc(max(1rem, env(safe-area-inset-bottom)) + 116px);
+  height: calc(max(var(--space-4), env(safe-area-inset-bottom)) + 116px);
   background: linear-gradient(rgb(255 255 255 / 0), #fff 58%);
 }
 .nav-bar > div { position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 90px 1fr; align-items: end; height: 104px; }
@@ -150,14 +156,14 @@ body[data-scrolled]::after { opacity: 1; }
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 0.1875rem;
+  gap: var(--space-1);
   min-height: 72px;
   padding: 0;
   border: 0;
   border-radius: 36px;
   background: none;
   color: var(--edge-soft);
-  font-size: 0.875rem;
+  font-size: var(--size-sm);
   line-height: 1.3;
   cursor: pointer;
   transition: transform var(--time-press) ease-out;
@@ -208,7 +214,7 @@ body[data-scrolled]::after { opacity: 1; }
 
 .toast {
   position: fixed;
-  inset: auto 1.25rem calc(max(1rem, env(safe-area-inset-bottom)) + 7rem);
+  inset: auto var(--space-5) calc(max(var(--space-4), env(safe-area-inset-bottom)) + 104px + var(--space-3)); /* Matches BULGE in Today.tsx. */
   z-index: 3;
   max-width: 440px;
   margin: 0 auto;
@@ -217,21 +223,20 @@ body[data-scrolled]::after { opacity: 1; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-height: 60px;
-  padding: 0.5rem 0.5rem 0.5rem 1.25rem;
+  padding: var(--space-2) var(--space-5);
   position: relative;
   isolation: isolate;
   color: #fff;
-  font-size: 0.9375rem;
   line-height: 1.4;
 }
 /* The dark shape buds off the bar below, and the words follow. 24px of it hang down towards the bar: see Today.tsx. */
 .goo.toast-goo { bottom: -24px; }
 .toast-box > :not(.goo) { animation: fade 0.18s 0.2s ease-out backwards; }
 .toast-leaving > :not(.goo) { opacity: 0; animation: none; }
-.toast-box p { min-width: 0; padding-block: 0.25rem; overflow-wrap: anywhere; }
-.toast-box .btn { flex: none; padding-inline: 1.125rem; border-radius: 18px; background: #fff; color: var(--accent); font-weight: 600; }
+.toast-box p { min-width: 0; padding-block: var(--space-1); overflow-wrap: anywhere; }
+.toast-box .btn { flex: none; margin-right: calc(-1 * var(--space-3)); padding-inline: var(--space-4); border-radius: 18px; background: #fff; color: var(--accent); font-weight: 600; }
 .toast-box .btn:active { background: var(--main-soft); transform: scale(0.97); }
 .toast-box :focus-visible { outline-color: #fff; outline-offset: 2px; }
 

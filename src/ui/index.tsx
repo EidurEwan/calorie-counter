@@ -50,7 +50,7 @@ export function Field({ label, hint, error, suffix, block, id, className = '', .
         <Goo
           fill={block.color} k={30} deps={[block.color, block.sticker]}
           shapes={(w, h) => {
-            const middle = 18 + block.sticker / 2; // The padding of .figure-block, then the sticker.
+            const middle = 20 + block.sticker / 2; // The padding of .figure-block, then the sticker.
             return [roundRect(0, 16, w, h - 16, 32), circle(middle, middle, block.sticker / 2 + 13)];
           }}
         />
@@ -252,8 +252,8 @@ function FoodBlock({ food, kcal, children }: { food: string; kcal: number; child
   const r = Math.min(47, 24 + 0.75 * Math.sqrt(Math.max(0, shown)));
   return (
     <div className="nutrition-lead">
-      <Goo fill="var(--main)" k={30} deps={[Math.round(r * 4)]} shapes={(w, h) => [roundRect(0, 20, w, h - 20, 36), circle(70, 62, r + 9)]} />
-      <span className="food-ball" aria-hidden="true" style={{ left: 70 - r, top: 62 - r, width: 2 * r, height: 2 * r, fontSize: r * 1.12 }}>
+      <Goo fill="var(--main)" k={30} deps={[Math.round(r * 4)]} shapes={(w, h) => [roundRect(0, 20, w, h - 20, 36), circle(70, 68, r + 9)]} />
+      <span className="food-ball" aria-hidden="true" style={{ left: 70 - r, top: 68 - r, width: 2 * r, height: 2 * r, fontSize: r * 1.12 }}>
         <span className="emoji">{foodEmoji(food)}</span>
       </span>
       {children}
@@ -388,7 +388,7 @@ export function PortionPicker({ food, amount, onChange }: { food: Food; amount: 
   const nudge = (side: number) => setPressed((p) => ({ side, times: p.times + 1 }));
   const set = (value: number) => { setText(toInput(value)); onChange(value); };
   return (
-    <div className="stack" ref={root}>
+    <div className="portion" ref={root}>
       <NutritionLine nutrition={scaleNutrition(food.per100, amount)} food={food.name} />
       <div className="stepper-field">
         <div className="stepper">
@@ -558,15 +558,17 @@ export function FoodForm({ initial, submitLabel, onSubmit }: FoodFormProps) {
       />
       <h3>Per 100 {unit}, from the label</h3>
       <Field label={<><Emoji>🔥</Emoji> Calories</>} suffix="kcal" inputMode="decimal" {...bind('kcal')} />
-      <div className="field-row">
-        {MACROS.map((m) => (
-          <Field
-            key={m.key} className={`field-${m.tone}`} label={<><Emoji>{m.emoji}</Emoji> {m.name}</>}
-            suffix="g" inputMode="decimal" {...bind(m.key)}
-          />
-        ))}
+      <div className="stack-tight">
+        <div className="field-row">
+          {MACROS.map((m) => (
+            <Field
+              key={m.key} className={`field-${m.tone}`} label={<><Emoji>{m.emoji}</Emoji> {m.name}</>}
+              suffix="g" inputMode="decimal" {...bind(m.key)}
+            />
+          ))}
+        </div>
+        <p className="hint">Protein, carbs and fat are optional.</p>
       </div>
-      <p className="hint">Protein, carbs and fat are optional.</p>
       <div role="status">{warning && <p className="notice">{warning}</p>}</div>
       <Field label="One serving (optional)" suffix={unit} inputMode="decimal" {...bind('serving')} />
       {save.error && <p className="error-text" role="alert">{save.error}</p>}

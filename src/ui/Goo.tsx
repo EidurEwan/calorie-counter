@@ -76,6 +76,11 @@ const WAVES = {
   b: [[0.76, 78, 0], [0.22, 52, 11]],
 } as const satisfies Record<string, readonly Drip[]>;
 
+/** One wide oval of colour from beyond the top left corner of a block `h` high, fading towards white. The tint that is left at the end shows the wavy edge. Also in ui/splash.ts. */
+export const glow = (color: string, h: string) =>
+  `radial-gradient(175% calc(${h} * 1.04) at 8% calc(${h} * -0.04), ${[[100, 26], [89, 42], [68, 60], [50, 78], [42, 94]]
+    .map(([much, at]) => `color-mix(in srgb, ${color} ${much}%, #fff) ${at}%`).join()})`;
+
 /** The coloured block at the top of a screen, with an edge that hangs like liquid. */
 export function Wave({ color, shape = 'a' }: { color: string; shape?: keyof typeof WAVES }) {
   // The phone's own bar takes the colour of the screen too.
@@ -85,7 +90,9 @@ export function Wave({ color, shape = 'a' }: { color: string; shape?: keyof type
   }, [color]);
   return (
     <Goo
-      className="wave" fill={color} k={44} deps={[shape]} run={{ key: 'in', ms: 620, covered: true }}
+      className="wave" k={44} deps={[shape]}
+      fill={(_, h) => glow(color, `${h}px`)}
+      run={{ key: 'in', ms: 620, covered: true }}
       shapes={(w, h, t) => [
         roundRect(-80, -200, w + 160, h + 166, 8),
         // They run down out of the block, one after the other, and swing back a little.

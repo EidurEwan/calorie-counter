@@ -152,7 +152,7 @@ function Weeks({ days, blanks, today, picked }: { days: DayStatus[]; blanks: num
           return circle(middle(w, column), ROW / 2, r + (column === chosen ? 6 * Math.sin(Math.PI * t) * (1 - t) : 0));
         })}
         fill={(w) => melt('to right', logged.map(({ day, column }) => ({
-          color: isNear(day, today) ? 'var(--main)' : 'var(--surface)', from: middle(w, column) - onTarget(w), to: middle(w, column) + onTarget(w),
+          color: isNear(day, today) ? 'var(--main)' : 'var(--logged)', from: middle(w, column) - onTarget(w), to: middle(w, column) + onTarget(w),
         })))}
       />
     );
@@ -203,7 +203,7 @@ function Figures({ stats }: { stats: MonthStats }) {
               <div><dt>Average eaten</dt><dd><Count value={averageKcal ?? 0} /> <span>kcal</span></dd></div>
             </Fused>
           </div>
-          <dl className="month-protein rise" style={step(2)}><dt><Sticker emoji="🍗" tone="protein" />Protein goal reached</dt><dd><Count value={proteinMet} /> of {finished}</dd></dl>
+          <dl className="month-protein rise" style={step(2)}><dt><Sticker emoji="🍗" tone="protein" />Protein goal reached</dt><dd><Count value={proteinMet} /> <span>of {finished}</span></dd></dl>
         </>
       ) : (
         <p className="hint rise" style={step(1)}>Target and protein results appear once a logged day is over.</p>

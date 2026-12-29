@@ -1,29 +1,38 @@
 /* Calendar */
 body:has(.calendar) { --top-color: var(--fat); }
-.calendar, .settings { display: grid; gap: 1.5rem; align-content: start; }
-.calendar { grid-template-columns: minmax(0, 1fr); gap: 1rem; padding-top: 0; padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
+.calendar {
+  /* A logged day: deeper than the header, so it shows on the full mint as well as on white. Also in Calendar.tsx. */
+  --logged: #6fcbb8;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-6);
+  padding-top: 0;
+  padding-bottom: calc(8.5rem + env(safe-area-inset-bottom));
+}
 
-/* The sticker sheet: from behind the clock down to a rounded edge. */
+/* The month, on the colour that comes from behind the clock. */
 .calendar-sheet {
   display: grid;
   position: relative;
   isolation: isolate;
-  gap: 0.5rem;
-  margin-inline: -1.25rem;
-  padding: calc(1rem + env(safe-area-inset-top)) 0.75rem 3rem;
+  gap: var(--space-3);
+  margin-inline: calc(-1 * var(--space-5));
+  padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-5) var(--space-12);
   /* A month slides in from beyond the edge. */
   overflow: clip;
 }
-.calendar-sheet > h1 { padding-inline: 0.5rem; font-size: 2.25rem; line-height: 1.15; letter-spacing: -0.02em; }
-.calendar-sheet > .notice { margin-inline: 0.5rem; background: #fff; color: var(--text); }
-.month-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding-inline: 0.5rem; }
-.month-nav h2 { font-size: 1.25rem; text-align: center; }
-.month-nav .icon-btn { border: 0; border-radius: 50%; background: #fff; color: var(--text); }
-.month-nav .icon-btn:active { background: var(--fat-soft); }
+.calendar-sheet > h1 { font-size: var(--size-title); line-height: 1.15; letter-spacing: -0.02em; }
+.calendar-sheet > .notice { background: #fff; color: var(--text); }
+.month-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.month-nav h2 { font-size: var(--size-xl); text-align: center; }
+.month-nav .icon-btn { border: 0; border-radius: 50%; background: var(--main-pale); color: var(--text); }
+.month-nav .icon-btn:active { background: var(--main); }
 .month-nav .icon-btn:disabled { background: none; color: var(--text); opacity: 0.4; }
 
-.weekdays, .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.weekdays { padding-bottom: 0.25rem; font-size: 0.875rem; text-align: center; }
+/* 4px wider at each side: a ring is narrower than its column, and it is the ring that lines up with the title. */
+.weekdays, .month { display: grid; margin-inline: calc(-1 * var(--space-1)); grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.weekdays { font-size: var(--size-sm); text-align: center; }
 /* The sheet turns to another month: the days come in from the side of the arrow. */
 .month-name { display: inline-block; }
 .earlier { --from: -36px; }
@@ -34,7 +43,7 @@ body:has(.calendar) { --top-color: var(--fat); }
 .month { position: relative; isolation: isolate; }
 .goo.week { bottom: auto; }
 /* 58px, 44px and 84% are also in Calendar.tsx, which draws the balls. */
-.day { position: relative; display: grid; place-items: center; height: 58px; padding: 0; border: 0; border-radius: 29px; background: none; color: var(--text); font-size: 0.9375rem; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; cursor: pointer; transition: scale var(--time-press) var(--ease-out); }
+.day { position: relative; display: grid; place-items: center; height: 58px; padding: 0; border: 0; border-radius: 29px; background: none; color: var(--text); font-size: var(--size-md); font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; cursor: pointer; transition: scale var(--time-press) var(--ease-out); }
 .day:focus-visible { outline-color: var(--text); outline-offset: -2px; }
 .day:disabled { cursor: default; }
 .day:enabled:active { scale: 0.88; }
@@ -49,35 +58,33 @@ body:has(.calendar) { --top-color: var(--fat); }
 /* Today: bolder and underlined. */
 .day[aria-current] { font-weight: 600; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 5px; }
 
-.legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.375rem 1rem; padding-inline: 0.5rem; font-size: 0.875rem; }
-.legend li { display: flex; align-items: center; gap: 0.375rem; }
+.legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-2); font-size: var(--size-sm); }
+.legend li { display: flex; align-items: center; gap: var(--space-2); }
 .key { width: 14px; height: 14px; border-radius: 50%; }
 .key-near { background: var(--main); }
-.key-logged { background: #fff; }
+.key-logged { background: var(--logged); }
 .key-target { border: 1.5px solid color-mix(in srgb, var(--text) 60%, transparent); }
 
-.picked-day { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 68px; padding: 0.625rem 0.75rem 0.625rem 1.125rem; border-radius: 26px; background: var(--well); }
-.picked-day p { display: grid; min-width: 0; line-height: 1.4; }
-.picked-day strong { font-weight: 600; }
-.picked-day p span { color: var(--muted); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
-.picked-day .btn { flex: none; min-height: 44px; font-size: 0.9375rem; }
+/* The day has a line to itself, so the longest name fits and the block keeps its height. The button shares the line below. */
+.picked-day { display: grid; padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-radius: 26px; background: var(--well); }
+.picked-day > * { grid-area: 1 / 1; }
+.picked-day p { display: grid; gap: var(--space-2); min-width: 0; }
+.picked-day strong { font-size: var(--size-lg); font-weight: 600; line-height: 1.35; }
+.picked-day p span { display: grid; align-content: center; min-height: 44px; padding-right: 8rem; color: var(--muted); font-size: var(--size-sm); line-height: 1.35; font-variant-numeric: tabular-nums; }
+.picked-day .btn { place-self: end; min-height: 44px; }
 
 /* The month in figures */
-.month-summary { display: grid; gap: 0.75rem; }
-.month-lead { font-size: 1.25rem; font-weight: 500; line-height: 1.3; }
-.month-lead strong { margin-right: 0.25rem; font-size: 4rem; font-weight: 600; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-.month-duo .fused-cells > div { display: grid; align-content: center; min-height: 84px; padding: 0.5rem 0 0.5rem 1.625rem; }
-.month-duo dt { font-size: 0.9375rem; line-height: 1.4; }
-.month-duo dd { font-size: 1.5rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.month-duo dd span { font-size: 1rem; font-weight: 500; letter-spacing: 0; }
-.month-protein { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.month-protein dt { display: flex; align-items: center; gap: 0.75rem; }
-.month-protein dd { font-size: 1.25rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.month-summary { display: grid; gap: var(--space-3); margin-top: var(--space-2); }
+.month-lead { font-size: var(--size-lg); font-weight: 500; line-height: 1.3; }
+.month-lead strong { margin-right: var(--space-1); font-size: var(--figure-lg); font-weight: 600; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.month-duo .fused-cells > div { display: grid; align-content: center; min-height: 84px; padding: var(--space-2) 0 var(--space-2) var(--space-6); }
+.month-duo dt { font-size: var(--size-sm); line-height: 1.4; }
+.month-duo dd, .month-protein dd { font-size: var(--figure-sm); font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.month-duo dd span, .month-protein dd span { font-size: var(--size-sm); font-weight: 500; letter-spacing: 0; }
+.month-protein { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.month-protein dt { display: flex; align-items: center; gap: var(--space-3); }
 
-/* Label and value lists, also used on other screens. */
-.rows > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.625rem 0; }
-.rows > div + div { border-top: 2px solid var(--edge-soft); }
-.rows dt { color: var(--muted); }
-.rows dd { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
-.settings { gap: 2.5rem; }
-.settings h2 { font-size: 1.125rem; }
+@media (max-width: 350px) {
+  .month-nav h2 { font-size: var(--size-lg); }
+  .legend, .legend li { column-gap: var(--space-1); }
+}

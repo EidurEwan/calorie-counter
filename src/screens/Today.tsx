@@ -289,7 +289,7 @@ export function Today({ profile, targets, onChanged }: TodayProps) {
 }
 
 /** The bar's bulge, seen from the message above it: how far down its middle is, and its radius. See NavBar.tsx. */
-const BULGE = { below: 54, r: 45 };
+const BULGE = { below: 58, r: 45 };
 
 /** Shows each message once. After it is cleared it stays just long enough to leave. */
 function ToastRegion({ toast }: { toast: Toast | undefined }) {

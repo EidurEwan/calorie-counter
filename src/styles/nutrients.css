@@ -1,55 +1,57 @@
 /* Nutrients */
 body:has(.nutrients) { --top-color: var(--fat); }
-.nutrients { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-content: start; padding-top: 0; }
+.nutrients { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); align-content: start; padding-top: 0; }
 .nutrients-top {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
   position: relative;
   isolation: isolate;
-  margin-inline: -1.25rem;
-  padding: calc(1rem + env(safe-area-inset-top)) 1.25rem 3rem;
+  margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-2));
+  padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-5) var(--space-12);
 }
-.nutrients-top h1 { font-size: 2.25rem; line-height: 1.15; letter-spacing: -0.02em; }
+.nutrients-top h1 { font-size: var(--size-title); line-height: 1.15; letter-spacing: -0.02em; }
 .nutrients-top .btn { color: var(--text); font-weight: 600; }
-.nutrients-intro { font-size: 0.9375rem; }
-.nutrients-intro strong { font-weight: 600; }
+/* The day is a line of its own above what is said about it. */
+.nutrients-intro { color: var(--muted); font-size: var(--size-sm); }
+.nutrients-intro strong { display: block; margin-bottom: var(--space-1); color: var(--text); font-size: var(--size-lg); font-weight: 600; line-height: 1.35; }
 
-.nutrient-heading { display: flex; align-items: center; gap: 0.75rem; }
+.nutrient-heading { display: flex; align-items: center; gap: var(--space-3); }
 /* --i is the group's place on the page, set where it rises. */
 .nutrient-heading .sticker { animation: pop 0.36s calc(var(--i, 0) * var(--stagger) + 60ms) var(--ease-pop) backwards; }
-.nutrient-heading h2 { font-size: 1.375rem; }
-.nutrient-heading + .hint { margin-top: 0.625rem; }
+.nutrient-heading h2 { font-size: var(--size-xl); }
+.nutrient-heading + .hint { margin-top: var(--space-2); }
 
-/* One line per nutrient: name, bar, amount, daily figure. Columns line up down the whole list. */
+/* One line per nutrient: name, bar, amount, daily figure. The widths hold the longest of each, so the columns line up from group to group. */
 .nutrient-list {
   display: grid;
-  grid-template-columns: minmax(6.25rem, auto) minmax(1.5rem, 1fr) minmax(3.375rem, auto) minmax(5.5rem, auto);
-  margin-top: 0.5rem;
+  grid-template-columns: minmax(6.5rem, auto) minmax(1.5rem, 1fr) minmax(3.75rem, auto) minmax(5.75rem, auto);
 }
 .nutrient {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: baseline;
-  padding: 0.5rem 0;
+  padding: var(--space-3) 0;
 }
 .nutrient > p { display: contents; }
-.nutrient-name { grid-area: 1 / 1; font-size: 0.9375rem; }
-.nutrient-amount { grid-area: 1 / 3; padding-left: 0.625rem; font-size: 1.0625rem; font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.nutrient-of { grid-area: 1 / 4; padding-left: 0.3125rem; color: var(--muted); font-size: 0.875rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.droplet { grid-area: 1 / 2; position: relative; isolation: isolate; display: block; align-self: center; height: 24px; margin-left: 0.625rem; }
+.nutrient-name { grid-area: 1 / 1; }
+.nutrient-amount { grid-area: 1 / 3; padding-left: var(--space-2); font-size: var(--size-lg); font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nutrient-of { grid-area: 1 / 4; padding-left: var(--space-1); color: var(--muted); font-size: var(--size-sm); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.droplet { grid-area: 1 / 2; position: relative; isolation: isolate; display: block; align-self: center; height: 24px; margin-left: var(--space-2); }
 .droplet::before { content: ''; position: absolute; inset: 8px 0 8px 3px; z-index: -2; border-radius: 4px; background: var(--track); }
-.nutrient-note { margin-top: 0.625rem; color: var(--muted); font-size: 0.875rem; }
-.nutrient-note + .nutrient-note { margin-top: 0.25rem; }
+.nutrient-note { color: var(--muted); font-size: var(--size-sm); }
+.nutrient-note + .nutrient-note { margin-top: var(--space-1); }
 
 /* A ceiling, not a goal: its own pool of colour. */
-.nutrients-limit { position: relative; isolation: isolate; margin-inline: -1.25rem; padding: 1.5rem 1.25rem 4.5rem; }
+.nutrients-limit { position: relative; isolation: isolate; margin-inline: calc(-1 * var(--space-5)); padding: var(--space-8) var(--space-5) var(--space-12); }
 .nutrients-limit .hint, .nutrients-limit .nutrient-of, .nutrients-limit .nutrient-note { color: var(--text); }
 .nutrients-limit .droplet::before { background: #fff; }
-.nutrients-limit + .hint { margin-top: -1rem; }
+.nutrients-limit + .hint { margin-top: calc(-1 * var(--space-5)); }
 
 @media (max-width: 350px) {
-  .droplet { grid-area: 2 / 1 / auto / -1; margin: 0; }
+  .nutrient-list { grid-template-columns: 1fr 0 minmax(3.75rem, auto) minmax(5.75rem, auto); }
+  /* The track starts 3px into its box. */
+  .droplet { grid-area: 2 / 1 / auto / -1; margin: 0 0 0 -3px; }
 }
 
-.more-nutrients summary { min-height: 44px; padding: 0.625rem 0; color: var(--accent); font-weight: 500; cursor: pointer; }
+.more-nutrients summary { color: var(--accent); }

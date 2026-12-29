@@ -64,23 +64,22 @@ export function FoodSearch({ query, onQuery, onPick }: Props) {
       )}
       {/* Stays mounted for as long as something is typed, so its fade plays only after an empty box. */}
       {typed && (
-        <div className={resumed ? 'stack' : 'stack food-results'}>
+        <div className={resumed ? 'food-groups' : 'food-groups food-results'}>
           {mine.length > 0 && <Results title="Foods you’ve used" foods={mine} onPick={pick} />}
-          {found.length > 0 && <Results title="Everyday foods" foods={found} onPick={pick} />}
+          {found.length > 0 && <Results title="Everyday foods" foods={found} onPick={pick} source="Everyday foods come from USDA FoodData Central." />}
           {Array.isArray(index) && mine.length + found.length === 0 && (
             <div className="food-state">
               <Sticker emoji="🍽️" tone="fat" size="xl" />
               <p role="status"><strong>No match.</strong> Try fewer words, or go back and choose New food.</p>
             </div>
           )}
-          {found.length > 0 && <p className="hint">Everyday foods come from USDA FoodData Central.</p>}
         </div>
       )}
     </div>
   );
 }
 
-function Results({ title, foods, onPick }: { title: string; foods: Food[]; onPick(food: Food): void }) {
+function Results({ title, foods, source, onPick }: { title: string; foods: Food[]; source?: string; onPick(food: Food): void }) {
   return (
     <section className="recent">
       <h3>{title}</h3>
@@ -89,6 +88,7 @@ function Results({ title, foods, onPick }: { title: string; foods: Food[]; onPic
           <li key={food.id}><FoodRow food={food} onPick={() => onPick(food)} /></li>
         ))}
       </ul>
+      {source && <p className="hint">{source}</p>}
     </section>
   );
 }

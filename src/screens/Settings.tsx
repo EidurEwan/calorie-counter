@@ -62,7 +62,7 @@ export function Settings({ profile, targets, onChanged, onClose }: Props) {
           <Button variant="quiet" onClick={onClose}>Close</Button>
         </header>
         <div className="settings-about">
-          <Sticker emoji={goalEmoji(profile.goal)} size="lg" />
+          <Sticker emoji={goalEmoji(profile.goal)} tone="move" size="lg" />
           <dl>
             <div><dt>Goal</dt><dd>{goalLabel(profile.goal)}</dd></div>
             <div><dt>Weight</dt><dd>{formatAmount(profile.weightKg)} kg</dd></div>
@@ -72,9 +72,9 @@ export function Settings({ profile, targets, onChanged, onClose }: Props) {
 
       <section className="stack">
         <h2>Daily targets</h2>
-        <Fused as="dl" cols={[1.5, 1]} fills={['var(--main)', 'var(--protein)']}>
-          <div className="settings-figure"><dt><Sticker emoji="🔥" />Calories</dt><dd>{formatWhole(shownKcal)} <span>kcal</span></dd></div>
-          <div className="settings-figure"><dt><Sticker emoji="🍗" />Protein</dt><dd>{formatWhole(shownProtein)} <span>g</span></dd></div>
+        <Fused as="dl" cols={[1.35, 1]} fills={['var(--main)', 'var(--protein)']}>
+          <div className="settings-figure"><dt><Sticker emoji="🔥" size="sm" />Calories</dt><dd>{formatWhole(shownKcal)} <span>kcal</span></dd></div>
+          <div className="settings-figure"><dt><Sticker emoji="🍗" size="sm" />Protein</dt><dd>{formatWhole(shownProtein)} <span>g</span></dd></div>
         </Fused>
         <div role="status">{saved && <p className="settings-status done"><StatusIcon done />Saved. New targets apply from today, and earlier days keep theirs.</p>}</div>
         <div className="settings-actions">
@@ -159,7 +159,7 @@ function Backup({ onRestored }: { onRestored(): Promise<void> }) {
 
   return (
     <section className="stack">
-      <div className="settings-title"><Sticker emoji="💾" tone="move" /><h2>Backup</h2></div>
+      <h2>Backup</h2>
       <p>Your log is stored only on this phone. A backup is a file with your foods, log, body details and targets.</p>
       <p key={last} className={`settings-status${last ? ' done' : ''}${last !== lastAtOpening ? ' fresh' : ''}`}>
         <StatusIcon done={Boolean(last)} />
@@ -167,7 +167,7 @@ function Backup({ onRestored }: { onRestored(): Promise<void> }) {
       </p>
       <div className="settings-pair">
         <Button variant="primary" disabled={!ready} onClick={() => void save()}>Save a backup</Button>
-        <Button onClick={() => file.current?.click()}>Restore</Button>
+        <Button variant="quiet" onClick={() => file.current?.click()}>Restore</Button>
       </div>
       <input
         ref={file} type="file" accept=".json,application/json" hidden aria-label="Backup file"

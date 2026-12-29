@@ -3,16 +3,16 @@
 .sheet:has(.add-menu) .sheet-body { display: flex; flex-direction: column; min-height: 100%; padding-bottom: 0; }
 .sheet:has(.add-menu) .sheet-head { margin-bottom: 0; }
 .sheet-body > div:has(> .add-menu), .add-menu { flex: 1; display: flex; flex-direction: column; }
-.add-recent { flex: 1; padding-bottom: 0.5rem; }
+.add-recent { flex: 1; padding-bottom: var(--space-2); }
 .add-dock {
   position: sticky;
   bottom: 0;
   isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.625rem;
-  margin-inline: -1.25rem;
-  padding: 0.75rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+  gap: var(--space-3);
+  margin-inline: calc(-1 * var(--space-5));
+  padding: var(--space-3) var(--space-5) max(var(--space-5), env(safe-area-inset-bottom));
   border-top: 2px solid var(--edge-soft);
   background: var(--bg);
 }
@@ -20,14 +20,14 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   width: 100%;
   min-height: 84px;
   padding: 0;
   border: 0;
   border-radius: 42px;
   background: none;
-  font-size: 0.9375rem;
+  font-size: var(--size-sm);
   font-weight: 600;
   line-height: 1.3;
 }
@@ -35,9 +35,9 @@
 .add-block:active .sticker { rotate: -8deg; scale: 1.08; }
 /* The scan button is 120px wide in AddSheet.tsx too, which draws the shape around both. */
 .add-find { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 13px; align-items: center; height: 64px; }
-.btn.add-search { display: flex; align-items: center; gap: 0.5rem; min-width: 0; height: 54px; margin-left: 3px; padding: 0 1rem; border: 0; border-radius: 27px; background: #fff; color: var(--muted); white-space: nowrap; }
+.btn.add-search { display: flex; align-items: center; gap: var(--space-2); min-width: 0; height: 54px; margin-left: 3px; padding: 0 var(--space-4); border: 0; border-radius: 27px; background: #fff; color: var(--muted); white-space: nowrap; }
 .add-search .icon { flex: none; color: var(--accent); stroke-width: 2.2; }
-.btn.add-scan { display: flex; align-items: center; justify-content: center; gap: 0.5rem; height: 64px; padding: 0; border: 0; border-radius: 32px; background: none; color: var(--accent-text); font-weight: 600; }
+.btn.add-scan { display: flex; align-items: center; justify-content: center; gap: var(--space-2); height: 64px; padding: 0; border: 0; border-radius: 32px; background: none; color: var(--accent-text); font-weight: 600; }
 .btn.add-search:active { background: var(--well); }
 /* The menu's entrance, all of it within 0.45s. */
 .add-entering .food-state, .add-entering .recent li { animation: rise 0.22s calc(60ms + var(--i, 0) * 12ms) var(--ease-out) backwards; }
@@ -47,12 +47,11 @@
   .btn.add-search { gap: 0.375rem; padding: 0 0.5rem 0 0.75rem; font-size: 0.875rem; }
 }
 
-.again-row { display: flex; align-items: center; gap: 0.5rem; min-height: 66px; }
-.again-food { flex: 1; display: flex; align-items: center; gap: 0.75rem; min-width: 0; min-height: 60px; padding: 0.375rem 0; border: 0; border-radius: 16px; background: none; line-height: 1.375; text-align: left; cursor: pointer; transition: transform var(--time-press) ease-out; }
+.again-row { display: flex; align-items: center; gap: var(--space-3); }
+.again-food { flex: 1; display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-3) 0; border: 0; border-radius: 16px; background: none; line-height: 1.375; text-align: left; cursor: pointer; transition: transform var(--time-press) ease-out; }
 .again-food:active { transform: scale(0.97); }
 .again-food .sticker { background: var(--main-soft); }
-.again-food .food-title { font-weight: 500; }
-.again-detail { display: block; color: var(--muted); font-size: 0.875rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+.again-detail { display: block; color: var(--muted); font-size: var(--size-sm); font-weight: 400; font-variant-numeric: tabular-nums; }
 .again-log { flex: none; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: var(--main); font-weight: 600; cursor: pointer; transition: transform 0.25s var(--ease-pop), background-color 0.15s ease-out; }
 .again-log:active { transform: scale(0.88); transition-duration: var(--time-press); }
 .again-log .icon { stroke-width: 2.4; }
@@ -60,17 +59,16 @@
 .recent.add-recent li + li { border-top: 0; }
 
 /* Lists of foods, here and in search */
-.recent { margin-top: 0.25rem; }
-.recent h3 { margin-bottom: 0.25rem; font-size: 1.125rem; }
+/* A row keeps its own --space-3 above it, which is all a heading or hint over the list needs. */
+.recent > .hint { padding-top: var(--space-1); }
 .recent li + li { border-top: 2px solid var(--edge-soft); }
 .recent-food {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) 5rem;
-  gap: 0.75rem;
+  gap: var(--space-3);
   align-items: center;
   width: 100%;
-  min-height: 68px;
-  padding: 0.625rem 0;
+  padding: var(--space-3) 0;
   border: 0;
   border-radius: 12px;
   background: none;
@@ -84,26 +82,28 @@
 .recent-food:active .sticker { rotate: -8deg; }
 .recent-food .sticker { background: var(--main-soft); }
 .food-title { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.food-rest { color: var(--muted); font-size: 0.9375rem; font-weight: 400; }
-.food-brand { display: block; color: var(--muted); font-size: 0.875rem; font-weight: 400; }
+.food-rest { color: var(--muted); font-size: var(--size-sm); font-weight: 400; }
+.food-brand { display: block; color: var(--muted); font-size: var(--size-sm); font-weight: 400; }
 /* Narrow enough that "per 100 g" always falls on its own line. */
-.food-kcal { color: var(--muted); font-size: 0.875rem; line-height: 1.3; text-align: right; font-variant-numeric: tabular-nums; }
-.food-kcal strong { color: var(--text); font-size: 1.1875rem; font-weight: 600; }
-.food-per { display: inline-block; font-size: 0.875rem; white-space: nowrap; }
+.food-kcal { color: var(--muted); font-size: var(--size-sm); line-height: 1.3; text-align: right; font-variant-numeric: tabular-nums; }
+.food-kcal strong { color: var(--text); font-size: var(--size-lg); font-weight: 600; }
+.food-per { display: inline-block; white-space: nowrap; }
 
 /* Only the first results after an empty box fade in. Later ones swap in place. */
 .food-results { animation: fade 0.1s ease-out; }
+.food-search { gap: var(--space-6); }
+.food-groups { display: grid; gap: var(--space-8); }
 
 /* Nothing to list yet, no match, or the list failed */
-.food-state { display: grid; justify-items: center; gap: 0.875rem; padding: 0.75rem 0.5rem; text-align: center; }
+.food-state { display: grid; justify-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-2); text-align: center; }
 .food-state p { max-width: 19rem; text-wrap: pretty; }
 .food-state strong { font-weight: 600; }
 
 /* Rows about to load: a round sticker and a bar */
-.food-loading { display: grid; gap: 1.5rem; padding-top: 0.75rem; }
+.food-loading { display: grid; gap: var(--space-6); padding-top: var(--space-3); }
 /* Waits a moment, so a list that loads at once never flashes these. Then breathes, row after row. */
 .food-loading { animation: fade 0.2s 0.15s ease-out backwards; }
-.food-loading span { display: flex; align-items: center; gap: 0.75rem; animation: food-loading 0.9s ease-in-out infinite alternate; }
+.food-loading span { display: flex; align-items: center; gap: var(--space-3); animation: food-loading 0.9s ease-in-out infinite alternate; }
 .food-loading span:nth-child(2) { animation-delay: 0.2s; }
 .food-loading span:nth-child(3) { animation-delay: 0.4s; }
 @keyframes food-loading { to { opacity: 0.45; } }
@@ -113,4 +113,5 @@
 .food-loading span:nth-child(3)::after { width: 48%; }
 
 /* Small enough that the whole example fits at 375px. */
-.field input[type='search']::placeholder { font-size: 0.9375rem; }
+.field input[type='search'] { text-overflow: ellipsis; }
+.field input[type='search']::placeholder { font-size: var(--size-sm); }

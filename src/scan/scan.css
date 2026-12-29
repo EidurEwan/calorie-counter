@@ -1,32 +1,43 @@
-/* The layer has its own colour, which also fills the strip behind the iPhone clock. */
+/* The layer's own colour fills the strip behind the iPhone clock and shows when pulled down. Pulled up, it is white. */
 .scan-screen {
   position: fixed; inset: 0; z-index: 50; overflow: hidden auto; -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain; background: var(--main); color: var(--text);
+  overscroll-behavior: contain; background: linear-gradient(transparent 50%, var(--bg) 0) var(--main); color: var(--text);
 }
-.scan-screen-plain { background: var(--bg); }
-.scan-inner { display: flex; flex-direction: column; min-height: 100%; }
+/* What scrolls up melts away behind the clock, as on the other screens (today.css). */
+.scan-screen::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: calc(env(safe-area-inset-top, 0px) + min(44px, env(safe-area-inset-top, 0px)));
+  background: linear-gradient(var(--main) 50%, color-mix(in srgb, var(--main) 74%, transparent) 67%, color-mix(in srgb, var(--main) 26%, transparent) 85%, transparent);
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+  pointer-events: none;
+}
+.scan-screen[data-scrolled]::before { opacity: 1; }
+.scan-inner { display: flex; flex-direction: column; min-height: 100%; background: var(--bg); }
 .scan-column {
-  display: flex; flex-direction: column; gap: 16px; max-width: 480px; margin: 0 auto;
-  padding-inline: calc(env(safe-area-inset-left) + 20px) calc(env(safe-area-inset-right) + 20px);
+  display: flex; flex-direction: column; gap: var(--space-4); max-width: 480px; margin: 0 auto;
+  padding-inline: calc(env(safe-area-inset-left) + var(--space-5)) calc(env(safe-area-inset-right) + var(--space-5));
 }
-/* The colour ends in a wave over the white part, which starts underneath it. */
-.scan-block {
-  position: relative; z-index: 1; isolation: isolate; padding: calc(env(safe-area-inset-top) + 12px) 0 44px;
-}
-.scan-rest {
-  flex: 1; margin-top: -64px;
-  padding: 72px 0 calc(env(safe-area-inset-bottom) + 24px); background: var(--bg);
-}
-.scan-plain .scan-block { padding-bottom: 0; background: var(--bg); }
-.scan-plain .scan-rest { margin-top: 0; padding-top: 12px; }
-.scan-top { display: flex; align-items: flex-start; gap: 8px; }
-.scan-title { flex: 1; min-width: 0; margin: 0; padding-block: 7px; font-size: 1.5rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-.scan-close { flex: none; margin-right: -12px; }
+/* The colour ends in a wave within the bottom padding, over the white of .scan-inner. */
+.scan-block { position: relative; isolation: isolate; padding: calc(env(safe-area-inset-top) + var(--space-4)) 0 var(--space-12); }
+.scan-rest { flex: 1; padding: var(--space-5) 0 calc(env(safe-area-inset-bottom) + var(--space-8)); }
+.scan-rest > .scan-column { gap: var(--space-3); }
+.scan-top { display: flex; align-items: flex-start; gap: var(--space-2); }
+.scan-name { flex: 1; min-width: 0; }
+/* A step smaller than the name of a screen, so most fit on one line beside the button, whose middle the first line shares. */
+.scan-title { padding-top: calc((44px - 1.25em) / 2); font-size: 1.75rem; overflow-wrap: anywhere; }
+/* The name of a food, which can be long, above the figure that leads. */
+.scan-named .scan-title { font-size: var(--size-xl); }
+/* Only its tap area reaches below a title of one line. */
+.scan-close { flex: none; margin: 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-2)) 0; }
 .scan-block .scan-close { color: var(--accent-deep); }
 .scan-block .scan-close:disabled { color: var(--text); }
-.scan-subtitle { margin: 0; font-size: 1.25rem; font-weight: 600; }
-.scan-muted { color: var(--muted); font-size: 0.875rem; }
-.scan-brand { margin-top: -16px; color: var(--muted); }
+.scan-subtitle { font-size: var(--size-xl); }
+.scan-muted { color: var(--muted); font-size: var(--size-sm); }
+.scan-brand { margin-top: var(--space-1); color: var(--muted); font-size: var(--size-sm); }
 
 /* Each step's content rises onto the colour, which itself never moves. */
 .scan-title, .scan-brand, .scan-total, .scan-view, .scan-item, .scan-why > :last-child, .scan-moment > p, .scan-notice > *,
@@ -61,7 +72,7 @@
 .scan-corner { animation: scan-settle 0.35s var(--ease-pop); }
 @keyframes scan-settle { from { scale: 1.5; } }
 /* A box as tall as the sweep, with the line along its top, so moving it by its own height needs only transform. */
-.scan-line { position: absolute; inset: 16px 14px; opacity: 0; animation: scan-sweep 1.8s 0.35s ease-in-out infinite alternate; }
+.scan-line { position: absolute; inset: var(--space-4); opacity: 0; animation: scan-sweep 1.8s 0.35s ease-in-out infinite alternate; }
 .scan-line::before { content: ''; position: absolute; inset: -3px 0 auto; height: 6px; border: 1.5px solid #1c1633; border-radius: 3px; background: var(--main); }
 @keyframes scan-sweep {
   0% { transform: none; opacity: 0; }
@@ -73,15 +84,16 @@
 .scan-corner:nth-child(2) { top: -5px; right: -5px; transform: rotate(90deg); }
 .scan-corner:nth-child(3) { bottom: -5px; right: -5px; transform: rotate(180deg); }
 .scan-corner:nth-child(4) { bottom: -5px; left: -5px; transform: rotate(270deg); }
-/* Room for two lines, so nothing below moves. */
-.scan-hint { display: grid; place-content: center; min-height: 3em; text-align: center; text-wrap: balance; }
+/* Room for two lines, so nothing below moves. The margin takes back some of what a single line leaves empty. */
+.scan-hint { display: grid; margin-top: calc(-1 * var(--space-2)); place-content: center; min-height: 3em; text-align: center; text-wrap: balance; }
 
 /* One large sticker and a line of text, on the colour */
-.scan-notice, .scan-moment { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px 0; text-align: center; }
-.scan-notice { min-height: 46vh; min-height: 46svh; }
-.scan-moment { min-height: 220px; font-variant-numeric: tabular-nums; }
+.scan-notice, .scan-moment { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding-top: var(--space-6); text-align: center; }
+.scan-notice > .sticker, .scan-moment > .sticker { margin-bottom: var(--space-2); }
+.scan-notice > .btn { margin-top: var(--space-4); }
+.scan-moment { font-variant-numeric: tabular-nums; }
 .scan-notice p, .scan-moment p { max-width: 20rem; text-wrap: pretty; }
-.scan-disc { display: grid; place-items: center; position: relative; isolation: isolate; width: 104px; height: 104px; }
+.scan-disc { display: grid; place-items: center; position: relative; isolation: isolate; width: 104px; height: 104px; margin-bottom: var(--space-4); }
 .goo.scan-orbit { inset: -26px; }
 /* The catch: the frame snaps shut around the code, here and around the product once it is found. */
 .scan-disc .scan-marks { transform-origin: center; animation: scan-snap 0.32s 0.06s var(--ease-pop) backwards; }
@@ -93,34 +105,38 @@
   animation: scan-caught 0.55s var(--ease-out);
 }
 @keyframes scan-caught { from { transform: scale(1.12); opacity: 0; } 40%, 75% { transform: none; opacity: 1; } }
-.scan-why { display: flex; align-items: flex-start; gap: 14px; }
+.scan-why { display: flex; align-items: flex-start; gap: var(--space-3); }
 .scan-why > :last-child { min-width: 0; }
-.scan-code { margin-top: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.scan-code { margin-top: var(--space-1); font-size: var(--size-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.scan-note, .scan-error { padding: 12px 16px; border-radius: 16px; background: var(--notice); color: var(--notice-text); font-size: 0.9375rem; }
+.scan-note, .scan-error { padding: var(--space-3) var(--space-4); border-radius: 16px; background: var(--notice); color: var(--notice-text); font-size: var(--size-sm); }
 .scan-error { border: 2px solid var(--error); background: var(--surface); color: var(--error); font-weight: 500; }
 
-.scan-form { display: flex; flex-direction: column; gap: 20px; }
-.scan-actions { display: flex; flex-direction: column; gap: 12px; }
-.sheet .scan-actions { margin-top: 20px; }
-.scan-minor { display: flex; justify-content: space-between; margin-inline: -12px; }
+.scan-form, .scan-actions { display: flex; flex-direction: column; gap: var(--space-3); }
+/* With the gap: --space-6 to the main button. After a form, which ends in its own main button, the gap is enough. */
+:not(form) + .scan-actions { margin-top: var(--space-3); }
+.sheet .scan-actions { margin-top: var(--space-6); }
+.scan-minor { display: flex; justify-content: space-between; margin-inline: calc(-1 * var(--space-3)); font-size: var(--size-sm); }
+.scan-minor > .btn { font-size: inherit; }
 
 /* Group review */
-.scan-list { position: relative; }
+/* The space below the last row is taken back here, not by :last-child, which the copy in peel() would be. */
+.scan-list { position: relative; margin-bottom: calc(-1 * var(--space-5)); }
 /* A removed row, copied on top of the list while the rest closes up beneath it. */
 .scan-item.scan-peel { position: absolute; z-index: 1; left: 0; width: 100%; background: var(--bg); pointer-events: none; animation: scan-peel var(--time-leave) ease-out forwards; }
 .scan-peel > .sticker { animation: none; }
 @keyframes scan-peel { 65% { opacity: 0.15; } to { transform: translateX(-40px) rotate(-5deg); opacity: 0; } }
 .scan-total { display: flex; flex-direction: column; font-weight: 500; }
-.scan-total strong { font-size: 4rem; font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-.scan-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; padding: 18px 0; }
+.scan-total > :last-child { font-size: var(--size-lg); }
+.scan-total strong { font-size: var(--figure-lg); font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.scan-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); padding: var(--space-5) 0; }
 .scan-item:first-child { padding-top: 0; }
 .scan-item + .scan-item { border-top: 2px solid var(--edge-soft); }
 .scan-item > .sticker { background: var(--main-soft); }
-.scan-item-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 4px; font-weight: 600; }
+.scan-item-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-1); font-weight: 600; }
 .scan-item-head > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .scan-kcal { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.scan-item-edit { grid-column: 2; display: flex; align-items: flex-start; gap: 12px; }
+.scan-item-edit { grid-column: 2; display: flex; align-items: flex-start; gap: var(--space-3); }
 .scan-item-edit > :first-child { flex: 1; min-width: 0; }
-/* Level with the box, below the "Amount" label. */
-.scan-item-edit > .btn { margin: calc(1.5rem + 13px) -12px 0 0; }
+/* Below the "Amount" label, centred on the box, which is 12px taller. */
+.scan-item-edit > .btn { margin: calc(1.5rem + var(--space-2) + 6px) calc(-1 * var(--space-3)) 0 0; }

@@ -99,7 +99,7 @@ export function Setup({ onDone, initial, onCancel, submitLabel = 'Start' }: Setu
       <header className="setup-intro form-opening">
         <Wave color="var(--main)" />
         <h1>{initial ? 'Your details' : 'Set your daily targets'}</h1>
-        <Sticker emoji="🎯" size="xl" />
+        <Sticker emoji="🎯" size="lg" />
         <p>
           {initial ? 'Your calorie and protein targets are worked out again from these.'
             : 'A few details give you starting targets for calories and protein. They stay on this phone.'}
@@ -185,7 +185,7 @@ export function TargetStep({ profile, submitLabel, current, onBack, onDone }: Ta
       <header className="setup-intro form-opening">
         <Wave color="var(--main)" />
         <h1 ref={heading} tabIndex={-1}>Your daily targets</h1>
-        <Sticker emoji={goalEmoji(profile.goal)} size="xl" />
+        <Sticker emoji={goalEmoji(profile.goal)} size="lg" />
         <p>
           You use about {formatWhole(suggestion.maintenance)} kcal on a normal day without workouts.{' '}
           {explain[profile.goal]}
