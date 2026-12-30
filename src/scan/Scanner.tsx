@@ -25,7 +25,13 @@ const PROBLEMS: Record<CameraProblem, { title: string; text: string; retry: bool
 
 const SLOW_MS = 8000;
 
-export function Scanner({ ignore, onCode }: { ignore?: string; onCode(code: string): void }) {
+interface ScannerProps {
+  ignore?: string; onCode(code: string): void;
+  /** Items wait to be reviewed. That button is the filled one then. */
+  waiting: boolean;
+}
+
+export function Scanner({ ignore, onCode, waiting }: ScannerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const onCodeRef = useRef(onCode);
   const [state, setState] = useState<CameraState>('starting');
@@ -83,7 +89,7 @@ export function Scanner({ ignore, onCode }: { ignore?: string; onCode(code: stri
           <Sticker emoji="📷" size="xl" />
           <h3 className="scan-subtitle">{problem.title}</h3>
           <p>{problem.text}</p>
-          {problem.retry && <Button variant="soft" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>}
+          {problem.retry && <Button variant={waiting ? 'soft' : 'primary'} onClick={() => setAttempt((n) => n + 1)}>Try again</Button>}
         </div>
       ) : (
         <p className="scan-hint" role="status">

@@ -1,21 +1,9 @@
-/* Add menu: foods to log again, over a dock that stays within reach of the thumb. */
+/* Add menu: foods to log again, over the dock (base.css). */
 .sheet:has(.add-menu) { height: var(--tallest); }
-.sheet:has(.add-menu) .sheet-body { display: flex; flex-direction: column; min-height: 100%; padding-bottom: 0; }
+.sheet:has(.add-menu) .sheet-body { display: flex; flex-direction: column; min-height: 100%; }
 .sheet:has(.add-menu) .sheet-head { margin-bottom: 0; }
 .sheet-body > div:has(> .add-menu), .add-menu { flex: 1; display: flex; flex-direction: column; }
 .add-recent { flex: 1; padding-bottom: var(--space-2); }
-.add-dock {
-  position: sticky;
-  bottom: 0;
-  isolation: isolate;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  margin-inline: calc(-1 * var(--space-5));
-  padding: var(--space-3) var(--space-5) max(var(--space-5), env(safe-area-inset-bottom));
-  border-top: 2px solid var(--edge-soft);
-  background: var(--bg);
-}
 .btn.add-block {
   display: grid;
   justify-items: center;
@@ -57,6 +45,14 @@
 .again-log .icon { stroke-width: 2.4; }
 .again-logged { background: var(--accent); color: var(--accent-text); }
 .recent.add-recent li + li { border-top: 0; }
+
+/* Favourites */
+.again-heading { display: flex; align-items: center; gap: var(--space-2); padding-top: var(--space-4); font-size: var(--size-md); }
+.star { fill: none; stroke: var(--accent); }
+.star-on { fill: var(--carbs); }
+.favourite { display: flex; align-items: center; justify-self: start; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-4) 0 var(--space-3); border: 0; border-radius: 22px; background: var(--carbs-soft); font-size: var(--size-sm); font-weight: 500; cursor: pointer; transition: transform var(--time-press) ease-out; }
+.favourite:active { transform: scale(0.96); }
+.favourite > span { display: grid; }
 
 /* Lists of foods, here and in search */
 /* A row keeps its own --space-3 above it, which is all a heading or hint over the list needs. */

@@ -167,3 +167,10 @@ export function loadFoods(): Promise<RefFood[]> {
   });
   return loading;
 }
+
+/** A food from the list as it was saved, with the named amounts the list has now. */
+export async function withListedPortions(food: Food): Promise<Food> {
+  if (food.source !== 'usda') return food;
+  const listed = (await loadFoods().catch(() => [])).find((f) => f.food.id === food.id)?.food.portions;
+  return listed ? { ...food, portions: listed } : food;
+}

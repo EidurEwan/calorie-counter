@@ -6,7 +6,7 @@ import { step } from '../ui/motion';
 
 interface Props {
   totals: MacroTotals; proteinGoal: number;
-  /** The app was just opened: the figures fill from zero, after the arch has started. */
+  /** The app was just opened: the figures fill from zero, just before the arch does. */
   first: boolean;
 }
 

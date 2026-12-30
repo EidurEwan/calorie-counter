@@ -81,9 +81,12 @@ for (const f of JSON.parse(readFileSync(foundationFile, 'utf8')).FoundationFoods
   }
 }
 
+/** The first few, and every size of one whole item, so that a medium banana is never cut off. */
+const usefulPortions = (portions) => portions.filter(([label], i) => i < 4 || /^1 (extra small|small|medium|large|extra large|jumbo|fruit|whole)\b/i.test(label));
+
 const rows = [...all.values()]
   .filter((f) => f.macros[0] !== undefined && f.macros[0] <= 910)
-  .map((f) => [f.id, f.name.replace(/\s*\(Includes foods for USDA's[^)]*\)/g, '').replace(/\s+/g, ' ').trim(), f.category, f.macros.map(short), f.micros.map(short), f.portions.slice(0, 4)]);
+  .map((f) => [f.id, f.name.replace(/\s*\(Includes foods for USDA's[^)]*\)/g, '').replace(/\s+/g, ' ').trim(), f.category, f.macros.map(short), f.micros.map(short), usefulPortions(f.portions)]);
 const out = { version: 1, micros: MICROS.map(([key]) => key), foods: rows };
 writeFileSync(new URL('../src/data/foods.json', import.meta.url), JSON.stringify(out));
 console.log({ foods: rows.length, updatedFromFoundation: updated, addedFromFoundation: added, dropped: all.size - rows.length });

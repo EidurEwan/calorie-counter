@@ -1,6 +1,7 @@
 import type { MicroKey, Micros, NewFood, Nutrition, Unit } from '../types';
 import { isShopCode } from './barcode';
 import { NUTRIENTS } from './nutrients';
+import { isUncounted, pieceFromServing } from './pieces';
 
 export type LookupResult =
   | { status: 'found'; food: NewFood }
@@ -12,7 +13,7 @@ const TIMEOUT_MS = 10_000;
 const KJ_PER_KCAL = 4.184;
 const FIELDS = [
   'product_name', 'product_name_en', 'generic_name', 'brands', 'nutriments', 'nutrition_data_per',
-  'serving_size', 'serving_quantity', 'serving_quantity_unit', 'product_quantity_unit',
+  'serving_size', 'serving_quantity', 'serving_quantity_unit', 'product_quantity', 'product_quantity_unit', 'categories_tags',
 ].join(',');
 
 type Json = Record<string, unknown>;
@@ -78,6 +79,11 @@ function parseProduct(code: string, p: Json): LookupResult {
   // A serving in the other unit (15 ml of ketchup sold by weight) cannot be converted, so leave it out.
   const quantity = num(p.serving_quantity, 0.1, 2000);
   const serving = servingUnit === undefined || servingUnit === unit ? quantity : undefined;
+  const piece = pieceFromServing(p.serving_size, serving);
+  const categories = Array.isArray(p.categories_tags) ? p.categories_tags : [];
+  const snack = categories.length > 0 ? categories.some((c) => c === 'en:sweet-snacks' || c === 'en:bars') : undefined;
+  const packUnit = unitOf(p.product_quantity_unit);
+  const pack = packUnit === undefined || packUnit === unit ? num(p.product_quantity, 1, 20_000) : undefined;
 
   const kcal = kcalPer100(n);
   let per100: Nutrition | undefined;
@@ -96,6 +102,8 @@ function parseProduct(code: string, p: Json): LookupResult {
   const known = {
     barcode: code, source: 'openfoodfacts' as const, unit,
     ...(brand && { brand }), ...(serving !== undefined && { serving }),
+    ...(pack !== undefined && { pack }), ...(piece && !isUncounted(name ?? '') && { piece }),
+    ...(snack !== undefined && { snack }),
   };
   if (name && per100) return { status: 'found', food: { ...known, name, per100 } };
   return { status: 'incomplete', partial: { ...known, ...(name && { name }), ...(per100 && { per100 }) } };

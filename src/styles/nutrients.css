@@ -1,5 +1,9 @@
 /* Nutrients */
-.nutrients { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); align-content: start; padding-top: 0; }
+.nutrients {
+  /* Exercise's peach, deeper: a thin bar has to show on the grey track. */
+  --mineral: #f2985c;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); align-content: start; padding-top: 0;
+}
 .nutrients-top {
   display: grid;
   gap: var(--space-3);

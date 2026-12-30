@@ -1,6 +1,6 @@
 import type { LogEntry } from '../types';
 import { capsule, circle, type Shape } from '../ui/metaballs';
-import { part, smooth } from '../ui/liquid';
+import { mix, part, smooth } from '../ui/liquid';
 import { easeOut, popOut } from '../ui/motion';
 
 /** The arch is drawn on a stage of this size, and scaled to fit the screen. */
@@ -99,26 +99,56 @@ export function archShapes({ end, balls }: Arch): Shape[] {
   return end > 0.5 ? [band(end, TRACK + 0.6), ...round] : round;
 }
 
-export interface Bead { id: string; y: number; r: number }
+/** The radius of a bead at rest. */
+export const BEAD = 22;
+export interface Bead { id: string; y: number; r: number; color: string }
+/** The day's list at one moment. */
+export interface ListState { beads: Bead[]; height: number; /** Its greatest height during the move. */ room: number; /** How far the page is from where it will be. */ page: number }
 
 /** The thread that runs behind the stickers of the day's list. */
 export function threadShapes(beads: Bead[], x: number): Shape[] {
   const first = beads[0], last = beads.at(-1);
   if (!first || !last) return [];
-  return [...beads.filter((b) => b.r > 1).map((b) => circle(x, b.y, b.r)), ...(beads.length > 1 ? [capsule(x, first.y, x, last.y, 3)] : [])];
+  // The thread reaches as far as an outer bead has grown, so it does not snap back when one is gone.
+  const end = (b: Bead, next: Bead | undefined) => (next ? mix(next.y, b.y, Math.min(1, b.r / BEAD)) : b.y);
+  return [...beads.filter((b) => b.r > 1).map((b) => circle(x, b.y, b.r)), ...(beads.length > 1 ? [capsule(x, end(first, beads[1]), x, end(last, beads.at(-2)), 3)] : [])];
 }
 
-export function mixThread(from: Bead[], to: Bead[], t: number): Bead[] {
-  const p = easeOut(t);
-  const old = new Map(from.map((b) => [b.id, b]));
-  const kept = new Set(to.map((b) => b.id));
-  const beads = to.map((b): Bead => {
+/** How long the list moves, and how long it waits first so that a removed row has started to leave. */
+export const LIST_MS = 390;
+const GAP_MS = 90;
+
+/** The rows, the thread and what comes below are all placed from this, so they can't come apart. */
+export function mixList(from: ListState, to: ListState, t: number): ListState {
+  const kept = new Set(to.beads.map((b) => b.id));
+  const gone = from.beads.filter((b) => !kept.has(b.id));
+  const p = easeOut(gone.length > 0 ? part(t, GAP_MS / LIST_MS, 1) : part(t, 0, 1 - GAP_MS / LIST_MS));
+  const old = new Map(from.beads.map((b) => [b.id, b]));
+  const beads = to.beads.map((b): Bead => {
     const was = old.get(b.id);
-    if (was) return { id: b.id, y: was.y + (b.y - was.y) * p, r: was.r + (b.r - was.r) * p };
-    // A row that takes another's place starts as one ball with it, and they pull apart.
-    const twin = from.find((o) => Math.abs(o.y - b.y) < 2 * b.r);
-    return twin ? { ...b, y: twin.y + (b.y - twin.y) * p } : { ...b, r: b.r * popOut(t) };
+    return was ? { ...b, y: mix(was.y, b.y, p), r: mix(was.r, b.r, p) } : { ...b, r: b.r * popOut(t) };
   });
-  // A removed one shrinks into the thread. In order, because the thread runs from the first to the last.
-  return [...beads, ...from.filter((b) => !kept.has(b.id)).map((b) => ({ ...b, r: b.r * (1 - p) }))].sort((a, b) => a.y - b.y);
+  return {
+    // A removed one shrinks into the thread. In order, because the thread runs from the first to the last.
+    beads: [...beads, ...gone.map((b) => ({ ...b, r: b.r * (1 - p) }))].sort((a, b) => a.y - b.y),
+    // Nothing else moves on arrival, when there was no list yet.
+    ...(from.height > 0 ? { height: mix(from.height, to.height, p), room: Math.max(from.height, to.height), page: mix(from.page, to.page, p) } : { height: to.height, room: to.height, page: 0 }),
+  };
+}
+
+/** Each bead's stretch of colour. Neighbours that touch share the space by their size, so a small one only tints its own bit. */
+export function threadColors(beads: Bead[]): { color: string; from: number; to: number }[] {
+  const edges = beads.slice(1).map((b, i) => {
+    const a = beads[i]!;
+    return a.y + (b.y - a.y) * (a.r / Math.max(1, a.r + b.r));
+  });
+  return beads.map(({ y, r, color }, i) => {
+    const inner = Math.max(0, r - 4), top = edges[i - 1] ?? -Infinity, end = edges[i] ?? Infinity;
+    // Room to blend, also where they are pressed together.
+    const blend = Math.min(4, (end - top) / 2);
+    // One that has almost gone, or only just begun, takes the colour of the bead it touches.
+    const [near] = [beads[i - 1], beads[i + 1]].filter((b) => b !== undefined).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y));
+    const own = Math.min(1, (2 * r) / BEAD);
+    return { color: near && own < 1 ? `color-mix(in srgb, ${color} ${Math.round(100 * own)}%, ${near.color})` : color, from: Math.max(y - inner, top + blend), to: Math.min(y + inner, end - blend) };
+  });
 }

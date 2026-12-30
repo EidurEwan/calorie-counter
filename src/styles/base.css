@@ -196,6 +196,7 @@ form.stack > h3 { margin-block: var(--space-3) calc(-1 * var(--space-2)); }
 .field-carbs .field-box { background: var(--carbs-soft); }
 .field-fat .field-box { background: var(--fat-soft); }
 /* The one figure a form is about. */
+.field-lead .field-empty .field-suffix { align-self: center; } /* No number to share a line with yet. */
 .field-lead input[inputmode] { min-height: 68px; font-size: var(--figure-md); font-weight: 600; letter-spacing: -0.02em; }
 
 /* Choices and common amounts: the fill flows from the old one to the new one. It passes over the resting fills and under
@@ -325,24 +326,40 @@ form.stack > h3 { margin-block: var(--space-3) calc(-1 * var(--space-2)); }
   border-radius: 3px;
   background: var(--edge-soft);
 }
+/* A line under the title, only while something is scrolled under it. */
+.sheet-head::after { content: ''; position: absolute; inset: auto 0 0; border-top: 2px solid var(--edge-soft); opacity: 0; transition: opacity 0.12s ease-out; }
+.sheet-head[data-scrolled]::after { opacity: 1; }
 /* One line of title centres on the 44px buttons. Longer names grow downwards. */
 .sheet-head h2 { flex: 1; min-width: 0; padding-block: var(--space-2); overflow-wrap: anywhere; }
 /* With a way back, the buttons share a line and the title starts under them, at the margin like everything else. */
 .sheet-head:has(.sheet-back) { display: grid; grid-template-columns: 1fr auto; justify-items: start; gap: 0; }
-.sheet-back ~ h2 { grid-area: 2 / 1 / auto / -1; padding-block: var(--space-1) 0; }
-.sheet-head .btn { flex: none; }
-/* The words, not the tap areas, line up with the margins. */
-.sheet-back { margin-left: calc(-1 * var(--space-3) - 2px); }
-.sheet-close { margin-right: calc(-1 * var(--space-3) - 2px); }
+.sheet-back ~ h2 { grid-area: 2 / 1 / auto / -1; padding-block: var(--space-3) 0; }
+
+/* What a step is for stays within reach of the thumb, on white, while the rest scrolls under it. Goes last. */
+.dock {
+  position: sticky;
+  bottom: 0;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin-inline: calc(-1 * var(--space-5));
+  padding: var(--space-3) var(--space-5) max(var(--space-5), env(safe-area-inset-bottom));
+  border-top: 2px solid var(--edge-soft);
+  background: var(--bg);
+}
+.sheet:has(.dock) .sheet-body { padding-bottom: 0; }
+/* What gets the focus by keyboard stops above the dock, not behind it. */
+.sheet:has(.dock), .scan-screen:has(.dock) { scroll-padding-bottom: 8rem; }
 
 /* Portion: the figures and the stepper are one group, the rest follows at the usual distance. */
 .portion { display: grid; gap: var(--space-3); }
 .portion > .more-nutrients { margin-top: var(--space-2); }
-.shortcuts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.shortcuts { display: flex; flex-wrap: wrap; gap: var(--space-2) 6px; }
 .shortcut {
   max-width: 100%;
   min-height: 44px;
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) calc(var(--space-3) - 2px); /* With the border: --space-3. So the four for pieces fit on one line at 375px. */
   border: 2px solid var(--edge);
   border-radius: 22px;
   background: none;
@@ -354,6 +371,19 @@ form.stack > h3 { margin-block: var(--space-3) calc(-1 * var(--space-2)); }
 }
 .shortcut[aria-pressed='true'] { border-color: var(--accent); }
 
+/* What the amount is counted in: grams, pieces, bars. */
+.unit-switch { position: relative; isolation: isolate; display: flex; flex-wrap: wrap; border-radius: 26px; padding: var(--space-1); background: var(--well); }
+.unit-switch > .flow { z-index: -1; }
+.unit-switch > button { flex: 1 1 auto; min-height: 44px; padding: 0 var(--space-3); border: 0; border-radius: 22px; background: none; font-size: var(--size-sm); font-weight: 500; cursor: pointer; }
+.unit-switch > [aria-pressed='true'] { background: var(--main); font-weight: 600; }
+.unit-switch[data-flowing] > button { background: none; }
+.stepper-hint { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.stepper-hint > .btn { margin-right: calc(-1 * var(--space-3)); }
+.piece-size { display: grid; gap: var(--space-2); }
+.piece-size-fields { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: start; gap: var(--space-3); }
+.piece-size-fields .field { grid-template-rows: subgrid; grid-row: span 3; }
+.piece-size-fields label { align-self: end; }
+
 /* An amount between a minus and a plus. */
 .stepper-field { display: grid; gap: var(--space-2); }
 .stepper { position: relative; isolation: isolate; display: grid; grid-template-columns: 64px minmax(0, 1fr) 64px; align-items: center; height: 64px; }
@@ -361,19 +391,30 @@ form.stack > h3 { margin-block: var(--space-3) calc(-1 * var(--space-2)); }
 .stepper-btn .icon { stroke-width: 2.4; }
 .stepper-btn:disabled { opacity: 0.4; }
 .stepper-amount { display: flex; align-items: baseline; justify-content: center; gap: var(--space-1); min-width: 0; height: 56px; font-size: var(--size-lg); font-weight: 500; line-height: 56px; cursor: text; }
+/* An unseen copy of the number sets the width. The caret gets 2px at each side. */
+.stepper-number {
+  position: relative;
+  min-width: 1ch;
+  padding-inline: 2px;
+  margin-inline: -2px;
+  font-size: var(--figure-md);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.stepper-number::before { content: attr(data-text); content: attr(data-text) / ''; visibility: hidden; white-space: pre; }
 .stepper-amount input {
-  min-width: 0;
-  max-width: 100%;
-  height: 56px;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: center;
   padding: 0;
   border: 0;
   background: none;
   outline: none;
-  font-size: var(--figure-md);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 .stepper:has(input:focus-visible) { border-radius: 32px; outline: 3px solid var(--accent); outline-offset: 2px; }
 .stepper:has([aria-invalid='true']) { border-radius: 32px; outline: 2px solid var(--error); }
@@ -427,9 +468,28 @@ form.stack > h3 { margin-block: var(--space-3) calc(-1 * var(--space-2)); }
 .icon { display: block; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .icon-btn { display: grid; place-items: center; width: 48px; min-height: 48px; padding: 0; }
 
+/* Back and Close: a round button, white on the coloured headers like the stickers there. */
+.round-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--main-pale);
+  color: var(--accent);
+  cursor: pointer;
+  transition: transform 0.12s ease-out, background-color 0.12s ease-out;
+}
+.page-head .round-btn, .scan-top .round-btn { background: var(--surface); }
+.round-btn:active { transform: scale(0.92); background: var(--main); }
+.round-btn:disabled { transform: none; color: var(--muted); cursor: default; }
+.round-btn .icon { stroke-width: 2.4; }
+
 /* Page */
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
-.page-head > .btn-quiet { margin-right: calc(-1 * var(--space-3) - 2px); }
 .page-head > .icon-btn { flex: none; }
 .page {
   max-width: 480px;
@@ -463,4 +523,6 @@ form.stack > h3 { margin-block: var(--space-3) calc(-1 * var(--space-2)); }
 
 /* Edit sheet */
 .entry-remove { display: grid; justify-items: center; margin-top: var(--space-3); padding-top: var(--space-5); border-top: 2px solid var(--edge-soft); }
+/* Right above a dock, which draws the line. */
+.entry-remove:has(+ .dock) { margin-top: 0; padding-top: 0; border-top: 0; }
 .entry-remove .btn:not(:disabled) { color: var(--error); }

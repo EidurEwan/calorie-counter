@@ -87,7 +87,7 @@ export function Setup({ onDone, initial, onCancel, submitLabel = 'Start' }: Setu
       focusFirstError(e.currentTarget);
       return;
     }
-    setProfile({ sex, age, heightCm, weightKg, activity, goal });
+    setProfile({ ...initial, sex, age, heightCm, weightKg, activity, goal });
   }
 
   if (profile) {

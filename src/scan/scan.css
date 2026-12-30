@@ -11,6 +11,10 @@
 .scan-block { position: relative; isolation: isolate; padding: calc(env(safe-area-inset-top) + var(--space-4)) 0 var(--space-12); }
 .scan-rest { flex: 1; padding: var(--space-5) 0 calc(env(safe-area-inset-bottom) + var(--space-8)); }
 .scan-rest > .scan-column { gap: var(--space-3); }
+/* The dock ends the screen, also when there is little above it. */
+.scan-rest:has(.dock) { display: flex; flex-direction: column; padding-bottom: 0; }
+.scan-rest:has(.dock) > .scan-column { flex: 1; width: 100%; }
+.scan-rest .dock { margin-top: auto; }
 .scan-top { display: flex; align-items: flex-start; gap: var(--space-2); }
 .scan-name { flex: 1; min-width: 0; }
 /* A step smaller than the name of a screen, so most fit on one line beside the button, whose middle the first line shares. */
@@ -18,9 +22,7 @@
 /* The name of a food, which can be long, above the figure that leads. */
 .scan-named .scan-title { font-size: var(--size-xl); }
 /* Only its tap area reaches below a title of one line. */
-.scan-close { flex: none; margin: 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-2)) 0; }
-.scan-block .scan-close { color: var(--accent-deep); }
-.scan-block .scan-close:disabled { color: var(--text); }
+.scan-close { margin-bottom: calc(-1 * var(--space-2)); }
 .scan-subtitle { font-size: var(--size-xl); }
 .scan-muted { color: var(--muted); font-size: var(--size-sm); }
 .scan-brand { margin-top: var(--space-1); font-size: var(--size-sm); }
@@ -76,7 +78,7 @@
 /* One large sticker and a line of text, on the colour */
 .scan-notice, .scan-moment { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding-top: var(--space-6); text-align: center; }
 .scan-notice > .sticker, .scan-moment > .sticker { margin-bottom: var(--space-2); }
-.scan-notice > .btn { margin-top: var(--space-4); }
+.scan-notice > .btn { align-self: stretch; margin-top: var(--space-4); }
 .scan-moment { font-variant-numeric: tabular-nums; }
 .scan-notice p, .scan-moment p { max-width: 20rem; text-wrap: pretty; }
 .scan-disc { display: grid; place-items: center; position: relative; isolation: isolate; width: 104px; height: 104px; margin-bottom: var(--space-4); }
@@ -119,9 +121,10 @@
 .scan-item:first-child { padding-top: 0; }
 .scan-item + .scan-item { border-top: 2px solid var(--edge-soft); }
 .scan-item > .sticker { background: var(--main-soft); }
-.scan-item-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-1); font-weight: 600; }
+.scan-item-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); align-self: center; font-weight: 500; line-height: 1.375; }
 .scan-item-head > :first-child { min-width: 0; overflow-wrap: anywhere; }
-.scan-kcal { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.scan-kcal { flex: none; font-size: var(--size-lg); font-weight: 600; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.scan-kcal > span { color: var(--muted); font-size: var(--size-sm); font-weight: 400; }
 .scan-item-edit { grid-column: 2; display: flex; align-items: flex-start; gap: var(--space-3); }
 .scan-item-edit > :first-child { flex: 1; min-width: 0; }
 /* Below the "Amount" label, centred on the box, which is 12px taller. */

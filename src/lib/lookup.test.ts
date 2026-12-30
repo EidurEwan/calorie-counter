@@ -134,3 +134,29 @@ describe('lookupBarcode', () => {
     await expect(r).rejects.toMatchObject({ name: 'AbortError' });
   });
 });
+
+describe('pieces and packs', () => {
+  const nutriments = { 'energy-kcal_100g': 517 };
+  it('keeps the size of the pack', async () => {
+    product({ product_name: 'Toffifee', serving_size: '8.3 g', serving_quantity: 8.3, serving_quantity_unit: 'g', product_quantity: '125', product_quantity_unit: 'g', nutriments });
+    const r = await lookupBarcode(CODE);
+    expect(r).toMatchObject({ status: 'found', food: { serving: 8.3, pack: 125 } });
+    expect(r.status === 'found' && r.food).not.toHaveProperty('piece');
+  });
+  it('reads a counted serving', async () => {
+    product({ product_name: 'Bueno', serving_size: '2 bars (43 g)', serving_quantity: 43, nutriments });
+    expect(await lookupBarcode(CODE)).toMatchObject({ status: 'found', food: { serving: 43, piece: { name: 'bar', amount: 21.5 } } });
+  });
+  it.each([
+    [['en:snacks', 'en:sweet-snacks', 'en:confectioneries'], true], [['en:dairies', 'en:cheeses'], false], [[], undefined], [undefined, undefined],
+  ])('tells from the categories %j whether it is a snack', async (categories_tags, snack) => {
+    product({ product_name: 'A', categories_tags, nutriments });
+    const r = await lookupBarcode(CODE);
+    expect(r.status === 'found' && r.food.snack).toBe(snack);
+  });
+  it('leaves a hot dog in grams', async () => {
+    product({ product_name: 'Hot dogs', serving_size: '1 piece (50 g)', serving_quantity: 50, nutriments });
+    const r = await lookupBarcode(CODE);
+    expect(r.status === 'found' && r.food).not.toHaveProperty('piece');
+  });
+});

@@ -4,7 +4,7 @@ import type { Activity, DaySummary, Goal, LogEntry, MacroTotals, MicroKey, Micro
 export const LOW_TARGET = 1200;
 
 /** Only half of logged exercise is added back, because burn estimates run high. */
-const EXERCISE_CREDIT = 0.5;
+export const EXERCISE_CREDIT = 0.5;
 
 /**
  * Multipliers for a normal day WITHOUT workouts. Deliberately a little lower than the usual
@@ -12,7 +12,7 @@ const EXERCISE_CREDIT = 0.5;
  */
 const ACTIVITY_FACTOR: Record<Activity, number> = { sedentary: 1.2, light: 1.35, moderate: 1.5, active: 1.7 };
 
-const GOAL_FACTOR: Record<Goal, number> = { lose: 0.8, maintain: 1, gain: 1.1 };
+export const GOAL_FACTOR: Record<Goal, number> = { lose: 0.8, maintain: 1, gain: 1.1 };
 
 /** Grams per kg, within the 1.4 to 2.0 range commonly advised for active adults; higher when losing or building. */
 export const PROTEIN_PER_KG: Record<Goal, number> = { lose: 1.8, maintain: 1.4, gain: 1.8 };
@@ -29,6 +29,9 @@ export function addDays(date: string, n: number): string {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
+
+/** How much more a day a body uses for each kg it is heavier. */
+export const kcalPerKg = (p: Profile) => 10 * ACTIVITY_FACTOR[p.activity];
 
 export function suggestTarget(p: Profile): { bmr: number; maintenance: number; kcal: number } {
   const bmr = 10 * p.weightKg + 6.25 * p.heightCm - 5 * p.age + (p.sex === 'male' ? 5 : -161);
@@ -64,6 +67,24 @@ export function scaleNutrition(per100: Nutrition, amount: number): Nutrition {
     scaled.micros = micros;
   }
   return scaled;
+}
+
+/** What is unknown in either part is unknown in the sum. */
+export function addNutrition(a: Nutrition, b: Nutrition): Nutrition {
+  const sum: Nutrition = { kcal: a.kcal + b.kcal };
+  for (const key of ['protein', 'carbs', 'fat'] as const) {
+    const x = a[key], y = b[key];
+    if (x !== undefined && y !== undefined) sum[key] = x + y;
+  }
+  if (a.micros && b.micros) {
+    const micros: Micros = {};
+    for (const key of Object.keys(a.micros) as MicroKey[]) {
+      const x = a.micros[key], y = b.micros[key];
+      if (x !== undefined && y !== undefined) micros[key] = x + y;
+    }
+    sum.micros = micros;
+  }
+  return sum;
 }
 
 /** The latest target starting on or before `date`; days before the first target use the earliest one. */

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import type { Profile, Target } from '../types';
-import { daysIn, leadingBlanks, monthStats, shiftMonth, type DayStatus, type MonthStats } from '../lib/consistency';
+import type { LogEntry, Profile, Target } from '../types';
+import { macroTotals, proteinFor } from '../lib/calc';
+import { daysIn, leadingBlanks, monthSpan, monthStats, shiftMonth, weekStats, type DayStatus, type MonthStats, type WeekStats } from '../lib/consistency';
 import { entriesBetween, firstEntryDate } from '../lib/db';
-import { Button, formatWhole } from '../ui';
+import { entryEmoji } from '../lib/emoji';
+import { Button, EntryDetail, formatWhole } from '../ui';
 import { Sticker } from '../ui/Emoji';
-import { Fused, Goo, Wave } from '../ui/Goo';
+import { Droplet, Fused, Goo, Wave } from '../ui/Goo';
 import { part } from '../ui/liquid';
 import { circle, melt } from '../ui/metaballs';
 import { popOut, step, useCount } from '../ui/motion';
@@ -14,15 +16,19 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const ROW = 58;
 /** The radius of a day that ate exactly what it could, in a month this wide. Matches .day-ring in calendar.css. */
 const onTarget = (w: number) => Math.min(22, 0.42 * (w / 7));
+/** When the ball of a day begins to land, in ms. Its tick comes with it. */
+const landing = (week: number, column: number) => week * 40 + column * 28;
+const LAND_MS = 460;
 const longDay = (date: string) =>
   new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
+interface Loaded { month: string; stats: MonthStats; weeks: WeekStats[]; entries: LogEntry[] }
 interface Props { profile: Profile; targets: Target[]; today: string; start: string; onOpen(date: string): void }
 
 export function Calendar({ profile, targets, today, start, onOpen }: Props) {
   // The side a new month slides in from. Empty for the month the screen opened on.
   const [{ month, turn }, setView] = useState<{ month: string; turn: '' | 'earlier' | 'later' }>({ month: start.slice(0, 7), turn: '' });
-  const [loaded, setLoaded] = useState<{ month: string; stats: MonthStats }>();
+  const [loaded, setLoaded] = useState<Loaded>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   /** The day named under the month. */
@@ -37,9 +43,14 @@ export function Calendar({ profile, targets, today, start, onOpen }: Props) {
   useEffect(() => {
     let current = true;
     setFailed(false);
-    Promise.all([entriesBetween(`${month}-01`, daysIn(month).at(-1)!), firstEntryDate()]).then(
+    const { from, to } = monthSpan(month);
+    Promise.all([entriesBetween(from, to), firstEntryDate()]).then(
       ([entries, first]) => {
-        if (current) setLoaded({ month, stats: monthStats(month, entries, targets, profile, today, first) });
+        if (!current) return;
+        setLoaded({
+          month, entries, stats: monthStats(month, entries, targets, profile, today, first),
+          weeks: weekStats(month, entries, targets, profile, today, first),
+        });
       },
       (e: unknown) => {
         console.error(e);
@@ -54,6 +65,7 @@ export function Calendar({ profile, targets, today, start, onOpen }: Props) {
 
   const stats = loaded?.month === month ? loaded.stats : undefined;
   const statusOf = useCallback((date: string) => stats?.days.find((d) => d.date === date), [stats]);
+  const blanks = leadingBlanks(month);
   const turnTo = (n: -1 | 1) => {
     const to = shiftMonth(month, n);
     setView({ month: to, turn: n < 0 ? 'earlier' : 'later' });
@@ -69,9 +81,9 @@ export function Calendar({ profile, targets, today, start, onOpen }: Props) {
         <h1 ref={heading} tabIndex={-1}>Calendar</h1>
 
         <div className="month-nav">
-          <Button className="icon-btn" aria-label="Previous month" onClick={() => turnTo(-1)}><Chevron left /></Button>
+          <button type="button" className="round-btn" aria-label="Previous month" onClick={() => turnTo(-1)}><Chevron left /></button>
           <h2 aria-live="polite"><span key={month} className={`month-name ${turn}`}>{title}</span></h2>
-          <Button className="icon-btn" aria-label="Next month" disabled={month >= today.slice(0, 7)} onClick={() => turnTo(1)}><Chevron /></Button>
+          <button type="button" className="round-btn" aria-label="Next month" disabled={month >= today.slice(0, 7)} onClick={() => turnTo(1)}><Chevron /></button>
         </div>
 
         {failed && (
@@ -83,14 +95,17 @@ export function Calendar({ profile, targets, today, start, onOpen }: Props) {
 
         <div>
           <div className="weekdays" aria-hidden="true">{WEEKDAYS.map((d) => <span key={d}>{d}</span>)}</div>
-          <div key={month} className={`month ${turn}`} aria-busy={!stats}>
-            {stats && <Weeks days={stats.days} blanks={leadingBlanks(month)} today={today} picked={picked} />}
-            {daysIn(month).map((date, i) => (
-              <DayButton
-                key={date} date={date} status={statusOf(date)} today={today} cell={leadingBlanks(month) + i}
-                picked={date === picked} onPick={setPicked}
-              />
-            ))}
+          {/* Stays while the month in it is replaced, so its height can ease from four to six weeks. */}
+          <div className="month-room" style={{ height: Math.ceil((blanks + daysIn(month).length) / 7) * ROW }}>
+            <div key={month} className={`month ${turn}`} aria-busy={!stats}>
+              {stats && <Weeks days={stats.days} blanks={blanks} today={today} picked={picked} />}
+              {daysIn(month).map((date, i) => (
+                <DayButton
+                  key={date} date={date} status={statusOf(date)} today={today} cell={blanks + i}
+                  picked={date === picked} onPick={setPicked}
+                />
+              ))}
+            </div>
           </div>
         </div>
 
@@ -102,16 +117,47 @@ export function Calendar({ profile, targets, today, start, onOpen }: Props) {
       </div>
 
       <section className="picked-day" aria-label="Chosen day">
-        <p aria-live="polite">
-          <strong>{longDay(picked)}</strong>
-          <span>{stats ? describe(statusOf(picked), picked === today) : ' '}</span>
-        </p>
-        <Button variant="primary" onClick={() => onOpen(picked)}>Open day</Button>
+        <div className="picked-head">
+          <p aria-live="polite">
+            <strong>{longDay(picked)}</strong>
+            <span>{stats ? describe(statusOf(picked), picked === today) : ' '}</span>
+          </p>
+          <Button variant="primary" onClick={() => onOpen(picked)}>Open day</Button>
+        </div>
+        {stats && <Preview key={picked} entries={loaded!.entries.filter((e) => e.date === picked)} proteinGoal={proteinFor(targets, picked, profile)} />}
       </section>
 
       {/* The last month's figures stay until the new ones are read, so they count across instead of blinking. */}
       {loaded && <Summary stats={loaded.stats} />}
+      {loaded && loaded.stats.finished > 0 && <WeekAverages weeks={loaded.weeks} today={today} />}
     </main>
+  );
+}
+
+/** Foods shown before "Show all". One more than this is shown as well: a button would take the same room. */
+const PREVIEWED = 5;
+
+/** What was logged on the chosen day, newest first as on the day itself. */
+function Preview({ entries, proteinGoal }: { entries: LogEntry[]; proteinGoal: number }) {
+  const [all, setAll] = useState(false);
+  if (entries.length === 0) return null;
+  const newest = [...entries].reverse();
+  const { protein, incomplete } = macroTotals(entries);
+  const eaten = entries.some((e) => e.kind !== 'exercise');
+  return (
+    <div className="preview">
+      {eaten && <p className="preview-protein"><span>Protein</span><span>{incomplete > 0 && 'At least '}<strong>{formatWhole(protein)}</strong> of {formatWhole(proteinGoal)} g</span></p>}
+      <ul>
+        {newest.slice(0, all || newest.length <= PREVIEWED + 1 ? undefined : PREVIEWED).map((entry) => (
+          <li key={entry.id}>
+            <Sticker emoji={entryEmoji(entry)} size="sm" />
+            <span className="preview-name">{entry.name}<EntryDetail entry={entry} /></span>
+            <span className="preview-kcal"><strong>{formatWhole(entry.kcal)}</strong> kcal</span>
+          </li>
+        ))}
+      </ul>
+      {!all && newest.length > PREVIEWED + 1 && <Button variant="quiet" onClick={() => setAll(true)}>Show all {newest.length}</Button>}
+    </div>
   );
 }
 
@@ -144,11 +190,12 @@ function Weeks({ days, blanks, today, picked }: { days: DayStatus[]; blanks: num
     return (
       <Goo
         key={week} className="week goo-data" k={26} grid={3} deps={[days]} style={{ top: week * ROW, height: ROW }}
-        run={{ key: `${chosen}`, ms: arrived.current ? 360 : 460, delay: arrived.current ? 0 : week * 40 }}
+        run={{ key: `${chosen}`, ms: arrived.current ? 360 : LAND_MS, delay: arrived.current ? 0 : landing(week, 0) }}
         shapes={(w, _h, t, first) => logged.map(({ column, size }) => {
           const r = size * onTarget(w);
           // Drops land across the week and melt into their neighbours. Later, the chosen one swells for a moment.
-          if (first) return circle(middle(w, column), ROW / 2, r * popOut(part(t, column * 0.06, 0.64 + column * 0.06)));
+          const from = landing(0, column) / LAND_MS;
+          if (first) return circle(middle(w, column), ROW / 2, r * popOut(part(t, from, from + 0.63)));
           return circle(middle(w, column), ROW / 2, r + (column === chosen ? 6 * Math.sin(Math.PI * t) * (1 - t) : 0));
         })}
         fill={(w) => melt('to right', logged.map(({ day, column }) => ({
@@ -167,7 +214,7 @@ function DayButton({ date, status, today, cell, picked, onPick }: {
   const near = status !== undefined && isNear(status, today);
   const spoken = near ? ', logged, within 10% of target' : status?.logged ? ', logged' : future ? '' : ', nothing logged';
   const number = Number(date.slice(8));
-  const style = { gridColumnStart: number === 1 ? (cell % 7) + 1 : undefined } as CSSProperties;
+  const style = { gridColumnStart: number === 1 ? (cell % 7) + 1 : undefined, '--lands': near ? `${landing(Math.floor(cell / 7), cell % 7)}ms` : undefined } as CSSProperties;
   return (
     <button
       type="button" className={near ? 'day day-near' : 'day'} disabled={future} aria-current={date === today ? 'date' : undefined}
@@ -175,7 +222,7 @@ function DayButton({ date, status, today, cell, picked, onPick }: {
       onClick={() => onPick(date)}
     >
       {!future && <span className="day-ring" />}
-      <span>{number}</span>
+      <span className="day-number">{number}</span>
       {near && <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" className="icon day-tick"><path d="m5 13 4.5 4.5L19 7.5" /></svg>}
     </button>
   );
@@ -209,6 +256,48 @@ function Figures({ stats }: { stats: MonthStats }) {
         <p className="hint rise" style={step(1)}>Target and protein results appear once a logged day is over.</p>
       )}
     </section>
+  );
+}
+
+/** Where the target sits on every bar, so the weeks can be compared. The rest is room to go over. */
+const TARGET_AT = 0.8;
+
+/** "7–13 Dec", or "30 Nov – 6 Dec" across months. */
+function weekName(start: string, end: string): string {
+  const name = (date: string, month: boolean) =>
+    new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', ...(month && { month: 'short' }) });
+  return start.slice(0, 7) === end.slice(0, 7) ? `${name(start, false)}–${name(end, true)}` : `${name(start, true)} – ${name(end, true)}`;
+}
+
+function WeekAverages({ weeks, today }: { weeks: WeekStats[]; today: string }) {
+  return (
+    <section className="week-averages rise">
+      <h2>Weekly averages</h2>
+      <p className="hint">Calories a day, over logged days. The line marks your target, with exercise counted.</p>
+      <ul>
+        {weeks.map((week) => <WeekRow key={week.start} week={week} current={week.start <= today && today <= week.end} />)}
+      </ul>
+    </section>
+  );
+}
+
+function WeekRow({ week: { start, end, finished, eaten, room, nearTarget }, current }: { week: WeekStats; current: boolean }) {
+  const name = current ? 'This week' : weekName(start, end);
+  if (eaten === undefined || room === undefined) {
+    return <li className="week-row"><p className="week-line"><span>{name}</span><span className="week-note">{current ? 'No finished days yet' : 'Nothing logged'}</span></p></li>;
+  }
+  const off = Math.round(room - eaten);
+  // The same rounding as the words below, so the two always agree.
+  const share = off === 0 ? TARGET_AT : (room > 0 ? eaten / room : 2) * TARGET_AT;
+  return (
+    <li className="week-row">
+      <p className="week-line"><span>{name}</span><span className="week-kcal"><strong>{formatWhole(eaten)}</strong> kcal</span></p>
+      <div className="week-bar">
+        <Droplet share={share} color={nearTarget ? 'var(--main)' : 'var(--logged)'} />
+        <span className="week-target" style={{ '--at': TARGET_AT } as CSSProperties} />
+      </div>
+      <p className="week-note">{off === 0 ? 'Right on target' : `${formatWhole(Math.abs(off))} ${off < 0 ? 'over' : 'under'}`}, {finished} {finished === 1 ? 'day' : 'days'}</p>
+    </li>
   );
 }
 

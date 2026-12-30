@@ -12,14 +12,14 @@ const MOVE_MS = 640;
 const RIM = 4;
 const TRACK_PATH = 'M41 162A134 134 0 0 1 309 162';
 
-interface FillProps { summary: DaySummary; entries: LogEntry[]; past: boolean; first: boolean }
+interface FillProps { summary: DaySummary; entries: LogEntry[]; past: boolean; first: boolean; held: boolean }
 
 /** What one day puts on the arch. Mounted anew for each day, so nothing moves or counts between days. */
-function Fill({ summary, entries, past, first }: FillProps) {
+function Fill({ summary, entries, past, first, held }: FillProps) {
   const available = summary.remaining + summary.eaten;
-  const target = useMemo(() => layoutArch(entries, available), [entries, available]);
+  const target = useMemo(() => (held ? EMPTY : layoutArch(entries, available)), [entries, available, held]);
   const key = [target.end.toFixed(1), ...target.balls.map((b) => `${b.id}:${b.at.toFixed(1)}:${b.r.toFixed(1)}`)].join('|');
-  const arch = useTween(target, key, mixArch, MOVE_MS, first ? EMPTY : undefined);
+  const arch = useTween(target, key, mixArch, MOVE_MS, first && !held ? EMPTY : undefined);
 
   // A deleted food keeps its emoji until its ball is gone.
   const emoji = useRef(new Map<string, string>());
@@ -40,13 +40,13 @@ function Fill({ summary, entries, past, first }: FillProps) {
           );
         })}
       </div>
-      <Reading remaining={Math.round(summary.remaining)} from={first ? Math.max(0, summary.remaining < 0 ? 0 : available) : undefined} past={past} />
+      <Reading remaining={Math.round(summary.remaining)} from={first ? Math.max(0, summary.remaining < 0 ? 0 : available) : undefined} past={past} held={held} />
     </>
   );
 }
 
-function Reading({ remaining, from, past }: { remaining: number; from?: number; past: boolean }) {
-  const running = useCount(remaining, from);
+function Reading({ remaining, from, past, held }: { remaining: number; from?: number; past: boolean; held: boolean }) {
+  const running = useCount(held && from !== undefined ? from : remaining, from);
   // The words fit the final value. Until the count crosses zero to that side, it reads 0.
   const shown = Math.max(0, remaining < 0 ? -running : running);
   return (
@@ -61,17 +61,19 @@ interface DialProps {
   date: string; summary: DaySummary | undefined; entries?: LogEntry[]; past?: boolean;
   /** The app was just opened: the arch fills from empty. */
   first?: boolean;
+  /** It stays empty for now, because the splash still covers it. */
+  held?: boolean;
 }
 
 /** Calories left under an arch, which fills with one ball per food. */
-export function Dial({ date, summary, entries = [], past = false, first = false }: DialProps) {
+export function Dial({ date, summary, entries = [], past = false, first = false, held = false }: DialProps) {
   const box = useRef<HTMLDivElement>(null);
   const width = useSize(box)?.w ?? STAGE.w;
   return (
     <div ref={box} className="dial" aria-busy={!summary}>
       <div className="dial-stage" style={{ width: STAGE.w, height: STAGE.h, transform: `scale(${width / STAGE.w})` }}>
         <svg viewBox={`0 0 ${STAGE.w} ${STAGE.h}`} aria-hidden="true"><path className="dial-track" d={TRACK_PATH} strokeWidth={2 * TRACK} /></svg>
-        {summary && <Fill key={date} summary={summary} entries={entries} past={past} first={first} />}
+        {summary && <Fill key={date} summary={summary} entries={entries} past={past} first={first} held={held} />}
       </div>
     </div>
   );

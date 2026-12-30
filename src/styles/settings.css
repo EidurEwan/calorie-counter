@@ -56,13 +56,14 @@
 .settings > section + section { margin-top: var(--space-8); padding-top: var(--space-8); border-top: 2px solid var(--edge-soft); }
 .settings-actions, .settings-pair { display: grid; gap: var(--space-3); margin-top: var(--space-1); }
 .settings-pair { grid-template-columns: 1fr auto; align-items: center; }
-.settings-figure { padding: var(--space-4) 0 var(--space-4) var(--space-5); }
+/* Centred, so the round ends leave the same room on both sides. */
+.settings-figure { display: grid; align-content: center; justify-items: center; min-height: 116px; padding: var(--space-4) var(--space-3); }
 .settings-figure dt { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-1); font-weight: 500; }
 .settings-figure dd { display: flex; align-items: baseline; gap: var(--space-1); font-size: var(--figure-md); font-weight: 600; line-height: 1.05; letter-spacing: -0.04em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .settings-figure dd span { font-size: var(--size-md); font-weight: 500; letter-spacing: 0; }
 @media (max-width: 350px) {
   .setup .button-row .btn { padding-inline: var(--space-4); }
-  .settings-figure { padding-left: var(--space-4); }
+  .settings-figure { padding-inline: var(--space-1); }
   .settings-figure dt { gap: var(--space-1); font-size: 0.875rem; }
   .settings-figure .sticker { width: 28px; height: 28px; font-size: 0.9375rem; }
   .settings-figure dd { font-size: 2rem; }
@@ -76,7 +77,6 @@
   border-radius: var(--radius);
   background: var(--well);
   font-weight: 500;
-  text-wrap: balance;
 }
 .settings-status.done { background: var(--main-soft); }
 .settings-status .icon { flex: none; color: var(--muted); }

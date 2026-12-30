@@ -9,7 +9,7 @@ const profile: Profile = { sex: 'female', age: 30, heightCm: 170, weightKg: 65, 
 it('restores exactly what was backed up, and rolls back when a restore fails', async () => {
   await db.saveSetup(profile, 1700, 115);
   const food = await db.addFood({ name: 'Oats', barcode: '5000000000005', source: 'label', unit: 'g', per100: { kcal: 370, protein: 13 } });
-  await db.logFood(food, 50, new Date(2026, 11, 1, 9));
+  await db.logFood(food, 50, new Date(2026, 11, 1, 9), { count: 2, name: 'bar' });
   await db.addEntry({ kind: 'quick', date: '2026-12-02', at: 1, name: 'Lunch', kcal: 500, nutrition: { kcal: 500, protein: 30 } });
   await db.logFood({
     id: 'usda:1', name: 'Egg', source: 'usda', unit: 'g', updatedAt: 0, per100: { kcal: 148, micros: { iron: 1.7, vitC: 0 } },
@@ -17,7 +17,11 @@ it('restores exactly what was backed up, and rolls back when a restore fails', a
   }, 50, new Date(2026, 11, 2, 9));
   expect(await db.getFood('usda:1')).toMatchObject({ lastAmount: 50, portions: [{ label: '1 large', amount: 50 }] });
   expect(await db.firstEntryDate()).toBe('2026-12-01');
+  await db.saveWeight({ date: '2026-12-01', kg: 64.5 });
+  await db.saveGoalWeight(60);
+  await db.setFavourite(food, true);
   const before = await db.readAll();
+  expect(before!.weights).toContainEqual({ date: '2026-12-01', kg: 64.5 });
   const parsed = parseBackup(toBackup(before!));
   if (!parsed.ok) throw new Error(parsed.problem);
 
@@ -42,5 +46,9 @@ it('refuses other files, other versions and damaged records', async () => {
   expect(refused({ entries: [{ ...good.entries[0], date: '2026-02-31' }] })).toBe(true);
   expect(refused({ foods: [{ ...good.foods[0], per100: { kcal: '370' } }] })).toBe(true);
   expect(refused({ foods: [{ ...good.foods[0], per100: { kcal: 1, micros: { iron: -1 } } }] })).toBe(true);
+  expect(refused({ weights: [{ date: '2026-12-01', kg: 0 }] })).toBe(true);
   expect(refused({})).toBe(false);
+  // Made before the weight log existed.
+  const old = parseBackup(JSON.stringify({ ...good, weights: undefined }));
+  expect(old.ok && old.data.weights).toEqual([]);
 });

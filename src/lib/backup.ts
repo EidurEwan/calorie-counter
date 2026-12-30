@@ -23,6 +23,8 @@ const isDay = (v: unknown) =>
 const microKeys = new Set<string>(NUTRIENTS.map((n) => n.key));
 const isMicros = (v: unknown) => isObj(v) && Object.entries(v).every(([key, amount]) => microKeys.has(key) && isAmount(amount));
 const isPortions = (v: unknown) => Array.isArray(v) && v.every((p) => isObj(p) && isText(p.label) && isPositive(p.amount));
+const isPiece = (v: unknown) => isObj(v) && isText(v.name) && isPositive(v.amount);
+const isPieces = (v: unknown) => isObj(v) && isText(v.name) && isPositive(v.count);
 
 const isNutrition = (v: unknown) =>
   isObj(v) && isAmount(v.kcal) && optional(v.protein, isAmount) && optional(v.carbs, isAmount) && optional(v.fat, isAmount) &&
@@ -30,20 +32,26 @@ const isNutrition = (v: unknown) =>
 
 const isProfile = (v: unknown) =>
   isObj(v) && oneOf(v.sex, 'female', 'male') && isPositive(v.age) && isPositive(v.heightCm) && isPositive(v.weightKg) &&
-  oneOf(v.activity, 'sedentary', 'light', 'moderate', 'active') && oneOf(v.goal, 'lose', 'maintain', 'gain');
+  oneOf(v.activity, 'sedentary', 'light', 'moderate', 'active') && oneOf(v.goal, 'lose', 'maintain', 'gain') &&
+  optional(v.goalKg, isPositive);
+
+const isWeight = (v: unknown) => isObj(v) && isDay(v.date) && isPositive(v.kg);
 
 const isTarget = (v: unknown) => isObj(v) && isDay(v.startDate) && isPositive(v.kcal) && optional(v.protein, isAmount);
 
 const isFood = (v: unknown) =>
   isObj(v) && isText(v.id) && isText(v.name) && optional(v.brand, (b) => typeof b === 'string') && optional(v.barcode, isText) &&
   oneOf(v.source, 'custom', 'label', 'openfoodfacts', 'usda') && oneOf(v.unit, 'g', 'ml') && isNutrition(v.per100) &&
-  optional(v.serving, isPositive) && optional(v.portions, isPortions) && optional(v.lastAmount, isPositive) && isAmount(v.updatedAt);
+  optional(v.serving, isPositive) && optional(v.portions, isPortions) && optional(v.lastAmount, isPositive) &&
+  optional(v.snack, (s) => typeof s === 'boolean') && optional(v.pack, isPositive) && optional(v.piece, isPiece) && optional(v.lastPieces, isPieces) &&
+  optional(v.favourite, (f) => typeof f === 'boolean') && isAmount(v.updatedAt);
 
 function isEntry(v: unknown): boolean {
   if (!isObj(v) || !isText(v.id) || !isDay(v.date) || !isAmount(v.at) || typeof v.name !== 'string' || !isAmount(v.kcal)) return false;
   if (v.kind === 'exercise') return true;
   if (v.kind === 'quick') return optional(v.nutrition, isNutrition);
-  return v.kind === 'food' && isText(v.foodId) && isPositive(v.amount) && oneOf(v.unit, 'g', 'ml') && isNutrition(v.nutrition);
+  return v.kind === 'food' && isText(v.foodId) && isPositive(v.amount) && oneOf(v.unit, 'g', 'ml') && isNutrition(v.nutrition) &&
+    optional(v.pieces, isPieces);
 }
 
 /** Checks every record before anything stored is touched. */
@@ -56,13 +64,15 @@ export function parseBackup(text: string): BackupResult {
   }
   if (!isObj(v) || v.app !== APP) return { ok: false, problem: 'This file isn’t a backup from this app.' };
   if (v.version !== VERSION) return { ok: false, problem: 'This backup was made by a different version of the app.' };
-  const { profile, targets, foods, entries, exportedAt } = v;
+  // Backups from before the weight log have no weights.
+  const { profile, targets, foods, entries, weights = [], exportedAt } = v;
   if (
     !isProfile(profile) || !Array.isArray(targets) || targets.length === 0 || !targets.every(isTarget) ||
     !Array.isArray(foods) || !foods.every(isFood) || !Array.isArray(entries) || !entries.every(isEntry) ||
+    !Array.isArray(weights) || !weights.every(isWeight) ||
     typeof exportedAt !== 'string' || Number.isNaN(Date.parse(exportedAt))
   ) {
     return { ok: false, problem: 'Part of this backup is damaged, so it wasn’t restored.' };
   }
-  return { ok: true, exportedAt, data: { profile, targets, foods, entries } as Snapshot };
+  return { ok: true, exportedAt, data: { profile, targets, foods, entries, weights } as Snapshot };
 }

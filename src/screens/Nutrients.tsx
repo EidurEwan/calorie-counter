@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { LogEntry } from '../types';
 import { NUTRIENTS, microTotals, type Nutrient } from '../lib/nutrients';
-import { Button, formatAmount, formatNutrient } from '../ui';
+import { RoundButton, formatAmount, formatNutrient } from '../ui';
 import { Sticker, type Tone } from '../ui/Emoji';
 import { Droplet, Goo, Wave } from '../ui/Goo';
 import { circle, roundRect } from '../ui/metaballs';
@@ -9,7 +9,7 @@ import { step } from '../ui/motion';
 
 const GROUPS: { group: Nutrient['group']; title: string; emoji: string; tone: Tone; color: string; hint?: string }[] = [
   { group: 'vitamin', title: 'Vitamins', emoji: '🍊', tone: 'main', color: 'var(--main)' },
-  { group: 'mineral', title: 'Minerals and fibre', emoji: '🥦', tone: 'move', color: 'var(--move)' },
+  { group: 'mineral', title: 'Minerals and fibre', emoji: '🥦', tone: 'move', color: 'var(--mineral)' },
   { group: 'limit', title: 'Usually kept below', emoji: '🧂', tone: 'white', color: 'var(--limit)', hint: 'For these, the figure is a daily maximum rather than something to reach.' },
 ];
 
@@ -31,7 +31,7 @@ export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; 
         <Wave color="var(--fat)" shape="b" />
         <header className="page-head">
           <h1 ref={title} tabIndex={-1}>Nutrients</h1>
-          <Button variant="quiet" onClick={onClose}>Close</Button>
+          <RoundButton icon="close" onClick={onClose} />
         </header>
         <p className="nutrients-intro">
           <strong>{heading}.</strong>{' '}
@@ -56,7 +56,8 @@ export function Nutrients({ entries, heading, onClose }: { entries: LogEntry[]; 
         return (
           <section key={group} className={`nutrients-${group} rise`} style={step(index)}>
             {group === 'limit' && (
-              <Goo fill="var(--fat-soft)" k={40} shapes={(w, h) => [roundRect(-60, 30, w + 120, h - 72, 8), circle(w * 0.21, 74, 72), circle(w * 0.77, 60, 48), circle(w * 0.74, h - 66, 64)]} />
+              // The lower edge is that of a header: see Wave.
+              <Goo fill="var(--fat-soft)" k={44} shapes={(w, h) => [roundRect(-80, 30, w + 160, h - 64, 8), circle(w * 0.21, 74, 72), circle(w * 0.77, 60, 48), circle(w * 0.22, h - 63, 52), circle(w * 0.76, h - 78, 78)]} />
             )}
             <div className="nutrient-heading"><Sticker emoji={emoji} tone={tone} /><h2>{name}</h2></div>
             {hint && <p className="hint">{hint}</p>}

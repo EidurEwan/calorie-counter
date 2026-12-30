@@ -8,7 +8,8 @@
 }
 @media (forced-colors: active) {
   .btn, .shortcut { border-color: ButtonText; }
-  .shortcut[aria-pressed='true'] { border: 3px solid Highlight; }
+  .round-btn { border: 2px solid ButtonText; }
+  .shortcut[aria-pressed='true'], .unit-switch > [aria-pressed='true'] { border: 3px solid Highlight; }
   .choice-option:has(input:checked) { border-color: Highlight; }
   .choice-option input { appearance: auto; background: none !important; }
   .sheet { border: 1px solid CanvasText; }

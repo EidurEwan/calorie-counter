@@ -1,3 +1,6 @@
+import type { Unit } from '../types';
+import { formatPieces, type Portion } from '../lib/pieces';
+
 /**
  * Reads a typed number, accepting a decimal comma ("62,5") and grouped thousands ("2,000" or "2.000").
  * Returns undefined for anything that isn't a plain number of zero or more.
@@ -9,6 +12,9 @@ export function parseNumber(text: string): number | undefined {
   const n = Number(t.replace(',', '.'));
   return Number.isFinite(n) ? n : undefined;
 }
+
+/** "3 bars" when it was counted, or else "63 g". */
+export const formatPortion = ({ amount, pieces }: Portion, unit: Unit) => (pieces ? formatPieces(pieces) : `${formatAmount(amount)} ${unit}`);
 
 const whole = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
 const oneDecimal = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });

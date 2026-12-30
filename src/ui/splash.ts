@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { headerFill, veil } from './Goo';
 import { mix, part, smooth } from './liquid';
@@ -16,6 +17,8 @@ const FONT_MS = 1200;
 const LEAVE_MS = 820;
 /** From here on the first screen starts to move. Before, the splash is in the way. */
 const UNCOVERED = 0.56;
+/** By now the top block shows through too, so the filling of the arch is seen. */
+const CLEAR = 0.92;
 const DARK = [74, 44, 168], MAIN = [201, 182, 255];
 
 /** The C in public/icon.svg, on its canvas of 512: ring, half its width, balls at its ends, and half of its opening. */
@@ -24,6 +27,19 @@ const LOGO = { x: 268, y: 256, R: 122, w: 52, end: 62, k: 30, open: (46 * Math.P
 const ARCH = { x: 175, y: 162, R: 134, w: 12, stage: 350 };
 
 const splash = () => document.getElementById('splash');
+
+let covered = false;
+let onClear: (() => void)[] = [];
+function setClear() {
+  covered = false;
+  for (const tell of onClear) tell();
+}
+const subscribe = (tell: () => void) => {
+  onClear = [...onClear, tell];
+  return () => { onClear = onClear.filter((other) => other !== tell); };
+};
+/** False while the leaving splash still hides the top block. */
+export const useSplashClear = (): boolean => useSyncExternalStore(subscribe, () => !covered);
 
 /** Resolves once the splash has been seen and the letters are there. At once when there is no splash. */
 export async function splashShown(): Promise<void> {
@@ -48,6 +64,7 @@ export function leaveSplash(show: () => void): void {
   if (!el || el.dataset.leaving !== undefined) { show(); return; }
   if (reducedMotion() || document.visibilityState === 'hidden') { show(); el.remove(); return; }
   el.dataset.leaving = '';
+  covered = true;
   holdMotion(UNCOVERED * LEAVE_MS);
   flushSync(show);
 
@@ -123,8 +140,9 @@ export function leaveSplash(show: () => void): void {
     began ??= now;
     const t = (now - began) / LEAVE_MS;
     // Scrolled or gone to another screen meanwhile: out of the way.
-    if (t >= 1 || !page?.isConnected || window.scrollY > 4) { el.remove(); return; }
+    if (t >= 1 || !page?.isConnected || window.scrollY > 4) { el.remove(); setClear(); return; }
     draw(t);
+    if (covered && t >= CLEAR) setClear();
     requestAnimationFrame(tick);
   });
 }

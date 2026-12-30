@@ -1,10 +1,12 @@
-import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Food, Nutrition } from '../types';
 import { localDate } from '../lib/calc';
-import { addEntry, addFood, logFood, recentFoods } from '../lib/db';
+import { addEntry, addFood, favouriteFoods, getFood, logFood, logFoodAgain, recentFoods, setFavourite } from '../lib/db';
 import { scaleNutrition } from '../lib/calc';
 import { foodEmoji } from '../lib/emoji';
-import { Button, FoodForm, PortionPicker, Sheet, formatAmount, formatWhole, useSave } from '../ui';
+import { withListedPortions } from '../lib/foodSearch';
+import { openingPortion, usualPortion, type Portion } from '../lib/pieces';
+import { Button, FoodForm, PortionPicker, Sheet, formatPortion, formatWhole, useSave } from '../ui';
 import { DayBudget } from '../ui/DayBudget';
 import { Sticker } from '../ui/Emoji';
 import { Fused, Goo } from '../ui/Goo';
@@ -21,8 +23,6 @@ type View = { name: Step; returned?: boolean } | { name: 'portion'; food: Food; 
 
 const titles = { search: 'Search foods', quick: 'Quick add', custom: 'New food', exercise: 'Add exercise' };
 
-/** What one tap logs: the same as last time, or else a serving. */
-const usual = (food: Food) => food.lastAmount ?? food.serving ?? 100;
 /** Room for the scan button, beside the search box. Matches .add-find in add.css. */
 const SCAN_WIDTH = 120;
 
@@ -36,7 +36,7 @@ interface AddSheetProps {
 export function AddSheet({ title, onScan, onClose, onLogged, at }: AddSheetProps) {
   const [view, setView] = useState<View>({ name: 'menu' });
   const [query, setQuery] = useState('');
-  const [foods, setFoods] = useState<Food[] | 'loading' | 'failed'>('loading');
+  const [foods, setFoods] = useState<{ pinned: Food[]; recent: Food[] } | 'loading' | 'failed'>('loading');
 
   /** Times each food was logged from the list while this sheet has been open, and their calories. */
   const [again, setAgain] = useState<{ times: Record<string, number>; kcal: number; last?: string }>({ times: {}, kcal: 0 });
@@ -45,13 +45,15 @@ export function AddSheet({ title, onScan, onClose, onLogged, at }: AddSheetProps
   const budget = useMemo(() => day && { ...day, before: day.before + again.kcal }, [day?.before, day?.room, day?.past, again.kcal]);
 
   const logAgain = (food: Food) => void quick.run(async () => {
-    const { kcal } = await logFood(food, usual(food), at());
+    const { amount, pieces } = usualPortion(food);
+    await logFoodAgain(food, amount, at(), pieces);
+    const { kcal } = scaleNutrition(food.per100, amount);
     setAgain((a) => ({ times: { ...a.times, [food.id]: (a.times[food.id] ?? 0) + 1 }, kcal: a.kcal + kcal, last: food.name }));
   });
 
   const load = useCallback(() => {
     setFoods('loading');
-    recentFoods(20).then(setFoods, (e: unknown) => {
+    Promise.all([favouriteFoods(), recentFoods(20)]).then(([pinned, recent]) => setFoods({ pinned, recent: recent.filter((f) => !f.favourite) }), (e: unknown) => {
       console.error(e);
       setFoods('failed');
     });
@@ -89,27 +91,32 @@ export function AddSheet({ title, onScan, onClose, onLogged, at }: AddSheetProps
                 <Button onClick={load}>Try again</Button>
               </div>
             )}
-            {Array.isArray(foods) && foods.length === 0 && (
+            {typeof foods === 'object' && foods.pinned.length + foods.recent.length === 0 && (
               <div className="food-state">
                 <Sticker emoji="🛒" tone="main" size="xl" />
                 <p>Foods you scan or create appear here, ready to log again.</p>
               </div>
             )}
-            {Array.isArray(foods) && foods.length > 0 && (
+            {typeof foods === 'object' && foods.pinned.length + foods.recent.length > 0 && (
               <>
-                <p className="hint">Tap + to log the same amount as last time.</p>
-                <ul>
-                  {foods.map((food, i) => (
-                    <li key={food.id} style={step(i)}>
-                      <AgainRow food={food} times={again.times[food.id] ?? 0} onLog={() => logAgain(food)} onPick={() => setView({ name: 'portion', food, from: 'menu' })} />
-                    </li>
-                  ))}
-                </ul>
+                <p className="hint">Tap + to log the same amount as last time.{foods.pinned.length === 0 && ' Open a food to add it to your favourites.'}</p>
+                {([['Favourites', foods.pinned, 0], ['Recent', foods.recent, foods.pinned.length]] as const).map(([name, list, before]) => list.length > 0 && (
+                  <div key={name}>
+                    {foods.pinned.length > 0 && <h3 className="again-heading">{name === 'Favourites' && <Star on />}{name}</h3>}
+                    <ul aria-label={name}>
+                      {list.map((food, i) => (
+                        <li key={food.id} style={step(before + i)}>
+                          <AgainRow food={food} times={again.times[food.id] ?? 0} onLog={() => logAgain(food)} onPick={() => setView({ name: 'portion', food, from: 'menu' })} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </>
             )}
             <p className="sr-only" role="status">{again.last && `${again.last} logged`}</p>
           </section>
-          <div className="add-dock">
+          <div className="dock">
             {quick.error && <p className="error-text" role="alert">{quick.error}</p>}
             <Fused cols={[1, 1, 1]} fills={['var(--main)', 'var(--carbs)', 'var(--move)']}>
               <Button className="add-block" onClick={() => setView({ name: 'quick' })}><Sticker emoji="🔥" />Quick add</Button>
@@ -154,17 +161,41 @@ export function AddSheet({ title, onScan, onClose, onLogged, at }: AddSheetProps
   );
 }
 
+function Star({ on }: { on?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" className={on ? 'icon star star-on' : 'icon star'}>
+      <path d="m12 4 2.4 5 5.5.7-4 3.8 1 5.4L12 16.2l-4.9 2.7 1-5.4-4-3.8 5.5-.7Z" />
+    </svg>
+  );
+}
+
+/** Pins the food to the top of the menu. Saved at once, apart from logging it. */
+function Favourite({ food }: { food: Food }) {
+  const [on, setOn] = useState(food.favourite ?? false);
+  const save = useSave();
+  // Search results don't know whether they are pinned.
+  useEffect(() => { getFood(food.id).then((f) => { if (f) setOn(f.favourite ?? false); }, () => {}); }, [food.id]);
+  return (
+    <>
+      <button type="button" className="favourite" aria-pressed={on} disabled={save.busy} onClick={() => void save.run(async () => { await setFavourite(food, !on); setOn(!on); })}>
+        <span key={String(on)} className={on ? 'pop' : undefined}><Star on={on} /></span>{on ? 'In your favourites' : 'Add to favourites'}
+      </button>
+      {save.error && <p className="error-text" role="alert">{save.error}</p>}
+    </>
+  );
+}
+
 /** A food used before: open it to choose an amount, or log it straight away. */
 function AgainRow({ food, times, onLog, onPick }: { food: Food; times: number; onLog(): void; onPick(): void }) {
-  const amount = usual(food);
-  const portion = `${formatAmount(amount)} ${food.unit}`;
+  const usual = usualPortion(food);
+  const portion = formatPortion(usual, food.unit);
   return (
     <div className="again-row">
       <button type="button" className="again-food" onClick={onPick}>
         <Sticker emoji={foodEmoji(food.name)} />
         <span className="food-title">
           {food.name}{food.brand && <span className="food-rest"> {food.brand}</span>}
-          <span className="again-detail">{portion}, {formatWhole(scaleNutrition(food.per100, amount).kcal)} kcal</span>
+          <span className="again-detail">{portion}, {formatWhole(scaleNutrition(food.per100, usual.amount).kcal)} kcal</span>
         </span>
       </button>
       <button
@@ -178,23 +209,46 @@ function AgainRow({ food, times, onLog, onPick }: { food: Food; times: number; o
   );
 }
 
-function LogPortion({ food, at, onLogged }: { food: Food; at(): Date; onLogged(): void }) {
-  const [amount, setAmount] = useState(usual(food));
+function LogPortion({ food: chosen, at, onLogged }: { food: Food; at(): Date; onLogged(): void }) {
+  const [food, setFood] = useState(chosen);
+  useEffect(() => {
+    let open = true;
+    void withListedPortions(chosen).then((f) => {
+      if (!open || f === chosen) return;
+      setFood(f);
+      if (touched.current) return;
+      setPortion(openingPortion(f));
+      setStart((n) => n + 1);
+    });
+    return () => { open = false; };
+  }, [chosen]);
+  const [portion, setPortion] = useState<Portion>(() => openingPortion(food));
+  const touched = useRef(false);
+  /** The picker reads its start once, so it begins again when the list brings better amounts before anything is changed. */
+  const [start, setStart] = useState(0);
+  const { amount, pieces } = portion;
   const save = useSave();
   return (
     <form
       className="stack" noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        if (amount > 0) void save.run(async () => { await logFood(food, amount, at()); onLogged(); });
+        if (amount > 0) void save.run(async () => { await logFood(food, amount, at(), pieces); onLogged(); });
       }}
     >
-      {food.brand && <p className="hint">{food.brand}</p>}
-      <PortionPicker food={food} amount={amount} onChange={setAmount} />
-      {save.error && <p className="error-text" role="alert">{save.error}</p>}
-      <Button type="submit" variant="primary" disabled={save.busy || !(amount > 0)}>
-        {save.busy ? 'Saving' : amount > 0 ? `Log ${formatAmount(amount)} ${food.unit}` : 'Log it'}
-      </Button>
+      <div className="stack-tight">
+        {food.brand && <p className="hint">{food.brand}</p>}
+        <Favourite food={food} />
+      </div>
+      <PortionPicker
+        key={start} food={food} {...portion} onChange={(n, counted) => { touched.current = true; setPortion({ amount: n, pieces: counted }); }}
+      />
+      <div className="dock">
+        {save.error && <p className="error-text" role="alert">{save.error}</p>}
+        <Button type="submit" variant="primary" disabled={save.busy || !(amount > 0)}>
+          {save.busy ? 'Saving' : amount > 0 ? `Log ${formatPortion(portion, food.unit)}` : 'Log it'}
+        </Button>
+      </div>
     </form>
   );
 }

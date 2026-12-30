@@ -1,11 +1,12 @@
 import { useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
-import type { Food, NewFood } from '../types';
+import type { Food, NewFood, Piece, Pieces } from '../types';
 import { barcodeProblem, isShopCode, normalizeBarcode } from '../lib/barcode';
 import { nutritionWarning, scaleNutrition } from '../lib/calc';
 import { addFood, getFoodByBarcode, logFoods, updateFood } from '../lib/db';
 import { foodEmoji } from '../lib/emoji';
 import { lookupBarcode } from '../lib/lookup';
-import { Button, Field, FoodForm, formatWhole, parseNumber, PortionPicker, Sheet, toInput } from '../ui';
+import { pieceName, openingPortion } from '../lib/pieces';
+import { Button, Field, FoodForm, formatWhole, parseNumber, PortionPicker, RoundButton, Sheet, toInput } from '../ui';
 import { DayBudget } from '../ui/DayBudget';
 import { Sticker } from '../ui/Emoji';
 import { Goo, Wave } from '../ui/Goo';
@@ -21,12 +22,12 @@ type Step =
   | { kind: 'offline'; code: string }
   | { kind: 'form'; code: string; reason: 'missing' | 'incomplete' | 'offline'; initial: Partial<NewFood> }
   /** `caught` when a code has just led here, which the frame marks confirm. */
-  | { kind: 'portion'; food: Food; amount: number; caught?: boolean }
-  | { kind: 'edit'; food: Food; amount: number }
+  | { kind: 'portion'; food: Food; amount: number; pieces?: Pieces; caught?: boolean }
+  | { kind: 'edit'; food: Food; amount: number; pieces?: Pieces }
   | { kind: 'review' };
 
-/** `text` is what is in the box, so it can be empty or half-typed while editing. */
-interface Item { key: number; food: Food; text: string }
+/** `text` is what is in the box, so it can be empty or half-typed while editing. It is a count when there is a `piece`. */
+interface Item { key: number; food: Food; text: string; piece?: Piece }
 
 const SAVE_FAILED = 'That did not save. Nothing you scanned is lost, so please try again.';
 const FORM_TEXT = {
@@ -37,8 +38,11 @@ const FORM_TEXT = {
 
 const SHOP_CODE_TEXT = 'This barcode was printed by the shop, so it can’t be looked up. Copy the values from the label. If the price or weight is part of the code, the next pack will need entering again.';
 
-const defaultAmount = (f: Food) => f.lastAmount ?? f.serving ?? 100;
 const parseAmount = (text: string) => parseNumber(text) ?? 0;
+const itemPortion = ({ text, piece }: Item) => {
+  const n = parseAmount(text);
+  return piece ? { amount: n * piece.amount, pieces: { count: n, name: piece.name } } : { amount: n };
+};
 const isAmount = (n: number) => Number.isFinite(n) && n > 0;
 const kcalText = (n: number) => `${formatWhole(n)} kcal`;
 
@@ -47,7 +51,7 @@ const asDraft = (f: NewFood): Food => ({ ...f, id: '', updatedAt: 0 });
 
 async function ensureSaved(food: Food): Promise<Food> {
   if (food.id) return food;
-  const { id: _id, updatedAt: _updatedAt, lastAmount: _lastAmount, ...draft } = food;
+  const { id: _id, updatedAt: _updatedAt, lastAmount: _lastAmount, lastPieces: _lastPieces, ...draft } = food;
   return addFood(draft);
 }
 
@@ -93,12 +97,12 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
     // A device database that cannot be read should not stop an online lookup.
     const known = await getFoodByBarcode(code).catch(() => undefined);
     if (ctrl.signal.aborted) return;
-    if (known) return go({ kind: 'portion', food: known, amount: defaultAmount(known), caught: true });
+    if (known) return go({ kind: 'portion', food: known, ...openingPortion(known), caught: true });
     const result = await lookupBarcode(code, ctrl.signal).catch(() => ({ status: 'offline' }) as const);
     if (ctrl.signal.aborted) return;
     if (result.status === 'found') {
       const food = asDraft(result.food);
-      go({ kind: 'portion', food, amount: defaultAmount(food), caught: true });
+      go({ kind: 'portion', food, ...openingPortion(food), caught: true });
     } else if (result.status === 'offline') {
       go({ kind: 'offline', code });
     } else {
@@ -127,30 +131,32 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
   function saveForm(code: string, form: NewFood) {
     return exclusive(async () => {
       const food = await addFood({ ...form, barcode: code, source: 'label' });
-      go({ kind: 'portion', food, amount: defaultAmount(food) });
+      go({ kind: 'portion', food, ...openingPortion(food) });
     });
   }
 
-  function saveEdit(current: Food, amount: number, form: NewFood) {
+  function saveEdit({ food: current, amount, pieces }: Extract<Step, { kind: 'edit' }>, form: NewFood) {
     return exclusive(async () => {
+      const sameUnit = form.unit === current.unit;
       const edited: Food = {
         ...form, barcode: current.barcode, source: 'label', id: current.id, updatedAt: current.updatedAt,
         ...(current.lastAmount !== undefined && { lastAmount: current.lastAmount }),
+        ...(sameUnit && current.lastPieces && { lastPieces: current.lastPieces }),
       };
-      go({ kind: 'portion', food: edited.id ? await updateFood(edited) : edited, amount });
+      go({ kind: 'portion', food: edited.id ? await updateFood(edited) : edited, amount, ...(sameUnit && { pieces }) });
     });
   }
 
-  function confirmPortion(food: Food, amount: number, next: 'log' | 'scan') {
+  function confirmPortion({ food, amount, pieces }: Extract<Step, { kind: 'portion' }>, next: 'log' | 'scan') {
     return save(async () => {
       const saved = await ensureSaved(food);
       if (next === 'log' && items.length === 0) {
-        setStep({ kind: 'portion', food: saved, amount }); // a retry must not store the food twice
-        await logFoods([{ food: saved, amount }], at?.());
+        setStep({ kind: 'portion', food: saved, amount, pieces }); // a retry must not store the food twice
+        await logFoods([{ food: saved, amount, pieces }], at?.());
         onDone(1);
         return;
       }
-      const item: Item = { key: nextKey.current++, food: saved, text: toInput(amount) };
+      const item: Item = { key: nextKey.current++, food: saved, text: toInput(pieces ? pieces.count : amount), ...(pieces && { piece: { name: pieces.name, amount: amount / pieces.count } }) };
       setItems((list) => [...list, item]);
       if (next === 'scan') backToScan(saved.barcode);
       else go({ kind: 'review' });
@@ -159,7 +165,7 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
 
   function logGroup() {
     return save(async () => {
-      await logFoods(items.map((i) => ({ food: i.food, amount: parseAmount(i.text) })), at?.());
+      await logFoods(items.map((i) => ({ food: i.food, ...itemPortion(i) })), at?.());
       onDone(items.length);
     });
   }
@@ -182,7 +188,7 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
 
   const groupValid = items.every((i) => isAmount(parseAmount(i.text)));
   const groupKcal = items.reduce((sum, i) => {
-    const amount = parseAmount(i.text);
+    const { amount } = itemPortion(i);
     return isAmount(amount) ? sum + scaleNutrition(i.food.per100, amount).kcal : sum;
   }, 0);
   /** An amount chosen now comes on top of what is waiting to be logged. */
@@ -203,7 +209,7 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
               <h2 ref={heading} tabIndex={-1} className="scan-title">{title}</h2>
               {named && top}
             </div>
-            <Button variant="quiet" className="scan-close" disabled={busy} onClick={close}>Close</Button>
+            <RoundButton icon="close" className="scan-close" disabled={busy} onClick={close} />
           </div>
           {!named && top}
         </div>
@@ -219,7 +225,7 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
       case 'scan':
         return screen(
           items.length ? 'Scan the next item' : 'Scan a barcode',
-          !asking && <Scanner ignore={ignore} onCode={find} />,
+          !asking && <Scanner ignore={ignore} onCode={find} waiting={items.length > 0} />,
           <div className="scan-actions">
             {items.length > 0 && (
               <Button variant="primary" aria-label={`Review ${count}, ${kcalText(groupKcal)}`} onClick={() => go({ kind: 'review' })}>
@@ -290,7 +296,7 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
             <FoodForm
               initial={step.food}
               submitLabel="Save details"
-              onSubmit={(f) => saveEdit(step.food, step.amount, f)}
+              onSubmit={(f) => saveEdit(step, f)}
             />
             <div className="scan-actions">
               <Button variant="quiet" disabled={busy} onClick={() => go({ ...step, kind: 'portion' })}>Back to portion</Button>
@@ -298,7 +304,7 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
           </>,
         );
       case 'portion': {
-        const { food, amount } = step;
+        const { food, amount, pieces } = step;
         const warning = nutritionWarning(food.per100);
         const blocked = busy || !isAmount(amount);
         return screen(
@@ -306,20 +312,22 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
           food.brand && <p className="scan-brand">{food.brand}</p>,
           <>
             <div className={step.caught ? 'scan-caught' : undefined}>
-              <PortionPicker food={food} amount={amount} onChange={(n) => setStep({ ...step, amount: n })} />
+              <PortionPicker food={food} amount={amount} pieces={pieces} onChange={(n, counted) => setStep({ ...step, amount: n, pieces: counted })} />
             </div>
             {warning && <p className="scan-note">{warning}</p>}
-            {errorLine}
             <div className="scan-actions">
-              <Button variant="primary" disabled={blocked} onClick={() => confirmPortion(food, amount, 'log')}>
-                {items.length ? `Review and log ${items.length + 1} items` : 'Log it'}
-              </Button>
-              <Button variant="soft" disabled={blocked} onClick={() => confirmPortion(food, amount, 'scan')}>Scan another</Button>
+              <Button variant="soft" disabled={blocked} onClick={() => confirmPortion(step, 'scan')}>Scan another</Button>
               <div className="scan-minor">
-                <Button variant="quiet" disabled={busy} onClick={() => go({ kind: 'edit', food, amount })}>Edit details</Button>
+                <Button variant="quiet" disabled={busy} onClick={() => go({ kind: 'edit', food, amount, pieces })}>Edit details</Button>
                 <Button variant="quiet" disabled={busy} onClick={() => backToScan(food.barcode)}>Skip this item</Button>
               </div>
               {food.source === 'openfoodfacts' && <p className="scan-muted">Product data from Open Food Facts</p>}
+            </div>
+            <div className="dock">
+              {errorLine}
+              <Button variant="primary" disabled={blocked} onClick={() => confirmPortion(step, 'log')}>
+                {items.length ? `Review and log ${items.length + 1} items` : 'Log it'}
+              </Button>
             </div>
           </>,
           true,
@@ -332,20 +340,20 @@ export function ScanFlow({ onDone, onCancel, at }: ScanFlowProps) {
           <>
             <ul className="scan-list">
               {items.map((item, index) => {
-                const amount = parseAmount(item.text);
+                const { amount } = itemPortion(item);
                 const ok = isAmount(amount);
                 return (
                   <li key={item.key} className="scan-item" style={order(index)}>
-                    <Sticker emoji={foodEmoji(item.food.name)} size="sm" />
+                    <Sticker emoji={foodEmoji(item.food.name)} />
                     <div className="scan-item-head">
                       <span>{item.food.name}</span>
-                      <span className="scan-kcal">{ok ? kcalText(scaleNutrition(item.food.per100, amount).kcal) : '–'}</span>
+                      <span className="scan-kcal">{ok ? <>{formatWhole(scaleNutrition(item.food.per100, amount).kcal)} <span>kcal</span></> : '–'}</span>
                     </div>
                     <div className="scan-item-edit">
                       <Field
                         label="Amount"
                         aria-label={`Amount of ${item.food.name}`}
-                        suffix={item.food.unit}
+                        suffix={item.piece ? pieceName(item.piece.name, parseAmount(item.text)) : item.food.unit}
                         inputMode="decimal"
                         autoComplete="off"
                         value={item.text}

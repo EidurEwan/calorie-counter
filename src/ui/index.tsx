@@ -2,9 +2,10 @@ import {
   useContext, useEffect, useId, useLayoutEffect, useRef, useState,
   type ComponentProps, type FormEvent, type ReactNode,
 } from 'react';
-import type { Food, NewFood, Nutrition, Unit } from '../types';
+import type { Food, LogEntry, NewFood, Nutrition, Pieces, Unit } from '../types';
 import { nutritionWarning, scaleNutrition } from '../lib/calc';
 import { foodEmoji } from '../lib/emoji';
+import { countInPack, formatPieces, pieceName, piecesOf, samePiece, sizesOf, suggestedWeight, usualPieces, type Portion, type Size } from '../lib/pieces';
 import { DayBudget } from './DayBudget';
 import { Emoji, Sticker } from './Emoji';
 import { Flow, Fused, Goo, useSize } from './Goo';
@@ -14,12 +15,24 @@ import { MicroList } from './MicroList';
 import { reducedMotion, useCount } from './motion';
 import { formatAmount, formatWhole, parseNumber, toInput } from './number';
 
-export { formatAmount, formatNutrient, formatWhole, parseNumber, toInput } from './number';
+export { formatAmount, formatNutrient, formatPortion, formatWhole, parseNumber, toInput } from './number';
 
 /** Plays a short animation once. For answers to a tap that CSS can't restart by itself. */
 function play(el: Element | null | undefined, frames: Keyframe[], duration: number) {
-  if (!el || reducedMotion()) return;
-  el.animate?.(frames, { duration, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
+  if (!el || reducedMotion()) return undefined;
+  return el.animate?.(frames, { duration, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
+}
+
+/** The line under the name of something logged. */
+export function EntryDetail({ entry }: { entry: LogEntry }) {
+  if (entry.kind === 'quick') return null;
+  return (
+    <span className="entry-detail">
+      {entry.kind === 'food'
+        ? <>{entry.pieces && `${formatPieces(entry.pieces)}, `}{formatAmount(entry.amount)} {entry.unit}</>
+        : <>Exercise, adds {formatWhole(entry.kcal / 2)} kcal</>}
+    </span>
+  );
 }
 
 /** A figure that counts to its new value. Keep it out of live regions. */
@@ -31,6 +44,17 @@ type ButtonProps = ComponentProps<'button'> & { variant?: 'primary' | 'soft' | '
 
 export function Button({ variant = 'soft', className = '', type = 'button', ...rest }: ButtonProps) {
   return <button type={type} className={`btn btn-${variant} ${className}`} {...rest} />;
+}
+
+/** Back or Close, as a round button. The name is still read aloud. */
+export function RoundButton({ icon, className = '', ...rest }: ComponentProps<'button'> & { icon: 'back' | 'close' }) {
+  return (
+    <button type="button" className={`round-btn ${className}`} aria-label={icon === 'back' ? 'Back' : 'Close'} {...rest}>
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" className="icon">
+        <path d={icon === 'back' ? 'M19 12H5.5M11.5 6l-6 6 6 6' : 'm6.5 6.5 11 11M17.5 6.5l-11 11'} />
+      </svg>
+    </button>
+  );
 }
 
 type FieldProps = ComponentProps<'input'> & {
@@ -51,12 +75,14 @@ export function Field({ label, hint, error, suffix, block, id, className = '', .
           fill={block.color} k={30} deps={[block.color, block.sticker]}
           shapes={(w, h) => {
             const middle = 20 + block.sticker / 2; // The padding of .figure-block, then the sticker.
-            return [roundRect(0, 16, w, h - 16, 32), circle(middle, middle, block.sticker / 2 + 13)];
+            const swell = circle(middle, middle, block.sticker / 2 + 13);
+            // It counts for less towards the left, or it would bulge past the edge there and be cut off in a corner.
+            return [roundRect(0, 16, w, h - 16, 32), (x, y) => swell(x, y) + 23 * Math.max(0, 1 - x / middle) ** 2];
           }}
         />
       )}
       <label htmlFor={inputId}>{label}</label>
-      <div className="field-box">
+      <div className={rest.value === '' ? 'field-box field-empty' : 'field-box'}>
         <input
           id={inputId}
           autoComplete="off"
@@ -118,6 +144,8 @@ interface SheetProps {
   onBack?(): void;
 }
 
+/** How long a new step takes to slide in, and the sheet to grow or shrink to it. */
+const STEP_MS = 240;
 /** Longer than the leaving animation in base.css. */
 const LEAVE_MS = 240;
 
@@ -129,13 +157,14 @@ function leaveCopy(dialog: HTMLDialogElement) {
   if (reducedMotion() || document.visibilityState === 'hidden') return;
   const { scrollTop } = dialog;
   // Closed while still opening: carry on from there.
-  const { transform } = getComputedStyle(dialog);
+  const { transform, height } = getComputedStyle(dialog);
   queueMicrotask(() => {
     // Still on the page: React only re-ran the effect (Strict Mode).
     if (dialog.isConnected) return;
     const sheet = document.createElement('div');
     sheet.className = dialog.className;
     sheet.style.cssText = dialog.style.cssText;
+    sheet.style.height = height; // It may have been on its way to another one.
     sheet.style.setProperty('--from', transform === 'none' ? 'translateY(0)' : transform);
     sheet.append(...dialog.cloneNode(true).childNodes);
     for (const el of sheet.querySelectorAll('[id], [name], [for]')) {
@@ -161,6 +190,8 @@ export function Sheet({ title, onClose, onBack, children }: SheetProps) {
   const content = useRef<HTMLDivElement>(null);
   const shownTitle = useRef(title);
   const goingBack = useRef(false);
+  const lastHeight = useRef(0);
+  const resizing = useRef<Animation>(undefined);
   const titleId = useId();
 
   useLayoutEffect(() => {
@@ -174,6 +205,15 @@ export function Sheet({ title, onClose, onBack, children }: SheetProps) {
     };
   }, []);
 
+  // The height last on the screen, also halfway through a change, so the next one carries on from there.
+  useLayoutEffect(() => {
+    const sheet = ref.current;
+    if (!sheet || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => { lastHeight.current = sheet.getBoundingClientRect().height; });
+    observer.observe(sheet);
+    return () => observer.disconnect();
+  }, []);
+
   // A new step slides in from the side it lies on. The search step only fades, so its box never moves.
   useLayoutEffect(() => {
     if (shownTitle.current === title) return;
@@ -181,7 +221,12 @@ export function Sheet({ title, onClose, onBack, children }: SheetProps) {
     const side = goingBack.current ? -16 : 16;
     goingBack.current = false;
     const still = content.current?.querySelector('.food-search');
-    play(content.current, [{ opacity: 0, transform: still ? 'none' : `translateX(${side}px)` }, { opacity: 1, transform: 'none' }], 240);
+    play(content.current, [{ opacity: 0, transform: still ? 'none' : `translateX(${side}px)` }, { opacity: 1, transform: 'none' }], STEP_MS);
+    resizing.current?.cancel();
+    const sheet = ref.current, from = lastHeight.current;
+    const to = sheet?.getBoundingClientRect().height ?? 0;
+    if (still || from === 0 || Math.abs(from - to) < 1) return;
+    resizing.current = play(sheet, [{ height: `${from}px` }, { height: `${to}px` }], STEP_MS);
   }, [title]);
 
   // When a step inside the sheet changes, its focused button is gone. Move focus to the new title.
@@ -204,10 +249,12 @@ export function Sheet({ title, onClose, onBack, children }: SheetProps) {
     };
     // Opening the keyboard shortens the sheet, which can leave the field being typed in below its edge.
     const resize = () => {
+      resizing.current?.cancel(); // It was heading for a height that no longer holds.
       fit();
       const sheet = ref.current, field = document.activeElement;
       if (!sheet || !(field instanceof HTMLInputElement) || !sheet.contains(field)) return;
-      const hidden = field.getBoundingClientRect().bottom + 16 - sheet.getBoundingClientRect().bottom;
+      const edge = sheet.querySelector('.dock')?.getBoundingClientRect().top ?? sheet.getBoundingClientRect().bottom;
+      const hidden = field.getBoundingClientRect().bottom + 16 - edge;
       if (hidden > 0) sheet.scrollBy(0, hidden);
     };
     fit();
@@ -227,12 +274,13 @@ export function Sheet({ title, onClose, onBack, children }: SheetProps) {
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onPointerDown={(e) => { pressedBackdrop.current = e.target === e.currentTarget; }}
       onClick={(e) => { if (pressedBackdrop.current && e.target === e.currentTarget) onClose(); }}
+      onScroll={(e) => heading.current?.parentElement?.toggleAttribute('data-scrolled', e.currentTarget.scrollTop > 6)}
     >
       <div className="sheet-body">
         <header className="sheet-head">
-          {onBack && <Button variant="quiet" className="sheet-back" onClick={() => { goingBack.current = true; onBack(); }}>Back</Button>}
+          {onBack && <RoundButton icon="back" className="sheet-back" onClick={() => { goingBack.current = true; onBack(); }} />}
           <h2 id={titleId} ref={heading} tabIndex={-1}>{title}</h2>
-          <Button variant="quiet" className="sheet-close" onClick={onClose}>Close</Button>
+          <RoundButton icon="close" className="sheet-close" onClick={onClose} />
         </header>
         <div ref={content}>{children}</div>
       </div>
@@ -272,22 +320,25 @@ function DayBar({ kcal, shown, emoji }: { kcal: number; shown: number; emoji: st
   const from = day.before / whole, to = (day.before + shown) / whole;
   const r = Math.min(25, 11 + 0.5 * Math.sqrt(Math.max(0, shown)));
   const END = 11;
+  /** Drawn this much wider than the track at each end: the ball swells past it where it merges, and must not be cut off. */
+  const ROOM = 10;
   /** The ball sits in the middle of its part, but never past the ends of the track. */
-  const spot = (w: number) => Math.max(r + 3, Math.min(w - r - 3, END + ((from + to) / 2) * (w - 2 * END)));
+  const spot = (w: number) => Math.max(r + 5, Math.min(w - r - 5, END + ((from + to) / 2) * (w - 2 * END)));
   return (
     <div className="day-bar">
       <div className="day-track" aria-hidden="true">
         {shown > 0 && (
           <>
             <Goo
-              className="goo-data" k={16} grid={3} deps={[from, to, r]}
-              shapes={(w, h) => {
-                const at = (share: number) => END + share * (w - 2 * END);
-                return [capsule(END, h / 2, at(from), h / 2, from > 0 ? END : 0), capsule(at(from), h / 2, at(to), h / 2, END), circle(spot(w), h / 2, r)];
+              className="goo-data" k={16} grid={3} deps={[from, to, r]} style={{ inset: `0 ${-ROOM}px` }}
+              shapes={(wide, h) => {
+                const w = wide - 2 * ROOM;
+                const at = (share: number) => ROOM + END + share * (w - 2 * END);
+                return [capsule(at(0), h / 2, at(from), h / 2, from > 0 ? END : 0), capsule(at(from), h / 2, at(to), h / 2, END), circle(ROOM + spot(w), h / 2, r)];
               }}
-              fill={(w) => {
-                const at = END + from * (w - 2 * END);
-                return from > 0 ? melt('to right', [{ color: 'var(--accent)', from: 0, to: at - 4 }, { color: 'var(--text)', from: at + 6, to: w }]) : 'var(--text)';
+              fill={(wide) => {
+                const at = ROOM + END + from * (wide - 2 * ROOM - 2 * END);
+                return from > 0 ? melt('to right', [{ color: 'var(--accent)', from: 0, to: at - 4 }, { color: 'var(--text)', from: at + 6, to: wide }]) : 'var(--text)';
               }}
             />
             <DayDot spot={spot} r={r - 4} emoji={emoji} />
@@ -345,32 +396,107 @@ export function NutritionLine({ nutrition, food }: { nutrition: Nutrition; food?
 const STEP = 10;
 const toHundredths = (n: number) => Math.round(n * 100) / 100;
 
-/** Calls onChange(0) while the field is empty or not a number, so callers disable saving when amount is 0. */
-export function PortionPicker({ food, amount, onChange }: { food: Food; amount: number; onChange(n: number): void }) {
-  const [text, setText] = useState(() => (amount > 0 ? toInput(amount) : ''));
+const WEIGHT_NAMES: Record<Unit, string> = { g: 'Grams', ml: 'Millilitres' };
+/** What the amount is counted in. `each` is the weight of one, missing until it is known. */
+interface Counted { key: string; name: string; each?: number }
+
+/** The ways to count a food: what its label or list says, then pieces and bars where those are usual, which need a weight. */
+function countedOptions(food: Food, current?: Counted): (Counted & { label: string; known: boolean })[] {
+  const known = piecesOf(food);
+  const options = known.map((p) => ({
+    key: `${p.name} ${p.amount}`, name: p.name, each: p.amount, known: true,
+    label: known.filter((o) => o.name === p.name).length > 1 ? `${capital(pieceName(p.name, 2))}, ${formatAmount(p.amount)} ${food.unit}` : capital(pieceName(p.name, 2)),
+  }));
+  const others = known.length > 1 ? [] : usualPieces(food);
+  if (current && !options.some((o) => o.key === current.key) && !others.includes(current.name)) others.push(current.name);
+  return [
+    ...options,
+    ...others.filter((name) => name === current?.key || !known.some((p) => p.name === name))
+      .map((name) => ({ key: name, name, each: suggestedWeight(food, name), known: false, label: capital(pieceName(name, 2)) })),
+  ];
+}
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
+/**
+ * An amount by weight, or by the piece or bar. Always reports the weight, and the count when it was counted.
+ * Calls onChange(0) while a field is empty or not a number, so callers disable saving when amount is 0.
+ * Both are read once, on mount.
+ */
+export function PortionPicker({ food, amount, pieces, onChange }: Portion & { food: Food; onChange(amount: number, pieces?: Pieces): void }) {
+  const [counted, setCounted] = useState<Counted | undefined>(() => {
+    if (!pieces || !(amount > 0)) return undefined;
+    const each = amount / pieces.count;
+    const known = piecesOf(food).find((p) => samePiece({ name: pieces.name, amount: each }, p));
+    return { key: known ? `${known.name} ${known.amount}` : pieces.name, name: pieces.name, each };
+  });
+  const [text, setText] = useState(() => (amount > 0 ? toInput(counted && pieces ? pieces.count : amount) : ''));
+  const [sizing, setSizing] = useState(() => counted !== undefined && counted.key === counted.name);
   const root = useRef<HTMLDivElement>(null);
 
-  // Follow changes made by the parent, without rewriting what is being typed.
-  useEffect(() => {
-    setText((t) => ((parseNumber(t) ?? 0) === amount ? t : amount > 0 ? toInput(amount) : ''));
-  }, [amount]);
+  const options = countedOptions(food, counted);
+  const typed = parseNumber(text) ?? 0;
+  const report = (value: number, unit = counted) => {
+    if (!unit) onChange(value);
+    else if (value > 0 && unit.each) onChange(value * unit.each, { count: value, name: unit.name });
+    else onChange(0);
+  };
+  const set = (value: number) => { setText(toInput(value)); report(value); };
+  const resize = (each: number | undefined) => {
+    if (!counted) return;
+    const next: Counted = { key: counted.key, name: counted.name, ...(each && { each }) };
+    setCounted(next);
+    report(typed, next);
+  };
+  const countBy = (option?: ReturnType<typeof countedOptions>[number]) => {
+    if (option?.key === counted?.key) return;
+    if (!option) {
+      const weight = amount > 0 ? toHundredths(amount) : (food.serving ?? 100);
+      setCounted(undefined);
+      setSizing(false);
+      setText(toInput(weight));
+      onChange(weight);
+      return;
+    }
+    const next: Counted = { key: option.key, name: option.name, ...(option.each && { each: option.each }) };
+    // Keep the amount when it is a whole number of them, or else start from one.
+    const count = countInPack(amount, option.each) ?? 1;
+    setCounted(next);
+    setSizing(!option.known);
+    setText(toInput(count));
+    report(count, next);
+  };
 
   const shortcuts: { label: string; value: number }[] = [];
   const add = (label: string, value: number | undefined) => {
     if (value && value > 0 && !shortcuts.some((s) => s.value === value)) shortcuts.push({ label, value });
   };
-  if (food.serving) {
-    add('Half serving', Math.round(food.serving * 5) / 10);
-    add('1 serving', food.serving);
-    add('2 servings', food.serving * 2);
+  if (counted) {
+    for (const count of [0.5, 1, 2, 3]) add(formatPieces({ count, name: counted.name }), count);
+    if (food.lastPieces?.name === counted.name) add(`Last time, ${formatPieces(food.lastPieces)}`, food.lastPieces.count);
+  } else {
+    if (food.serving) {
+      add('Half serving', Math.round(food.serving * 5) / 10);
+      add('1 serving', food.serving);
+      add('2 servings', food.serving * 2);
+    }
+    // The sizes of a whole banana belong to counting bananas.
+    const whole = sizesOf(food).map((s) => s.amount);
+    for (const p of food.portions ?? []) if (!whole.includes(p.amount)) add(p.label, p.amount);
+    add(`100 ${food.unit}`, 100);
+    add(`Last time, ${toInput(food.lastAmount)} ${food.unit}`, food.lastAmount);
   }
-  for (const p of food.portions ?? []) add(p.label, p.amount);
-  add(`100 ${food.unit}`, 100);
-  add(`Last time, ${toInput(food.lastAmount)} ${food.unit}`, food.lastAmount);
 
   const id = useId();
   const invalid = text.trim() !== '' && !((parseNumber(text) ?? 0) > 0);
-  const hint = food.serving ? `One serving is ${formatAmount(food.serving)} ${food.unit}` : undefined;
+  const sizes = counted ? sizesOf(food, counted.name).filter((s) => s.label) : [];
+  const size = counted?.each && sizes.length > 1 ? sizes.find((s) => s.amount === counted.each)?.label : undefined;
+  const hint = counted
+    ? !sizing && counted.each && `One ${size ? `${size} ` : ''}${counted.name} is ${formatAmount(counted.each)}\u00a0${food.unit}${amount > 0 && typed !== 1 ? `, so this is ${formatAmount(amount)}\u00a0${food.unit}` : ''}`
+    : food.serving ? `One serving is ${formatAmount(food.serving)} ${food.unit}` : undefined;
+  const least = counted ? 0.5 : 1;
+  const less = () => (counted ? Math.max(least, toHundredths(typed - 1)) : Math.max(least, toHundredths(typed - STEP)));
+  const more = () => (counted ? (typed < 1 ? 1 : toHundredths(typed + 1)) : toHundredths(typed + STEP));
+  const stepName = counted ? `1 ${counted.name}` : `${STEP} ${food.unit}`;
   /** A drop goes up from the tapped amount into the food's ball. */
   const flying = useRef<() => void>(undefined);
   useEffect(() => () => flying.current?.(), []);
@@ -386,10 +512,16 @@ export function PortionPicker({ food, amount, onChange }: { food: Food; amount: 
   };
   const [pressed, setPressed] = useState({ side: 0, times: 0 });
   const nudge = (side: number) => setPressed((p) => ({ side, times: p.times + 1 }));
-  const set = (value: number) => { setText(toInput(value)); onChange(value); };
   return (
     <div className="portion" ref={root}>
       <NutritionLine nutrition={scaleNutrition(food.per100, amount)} food={food.name} />
+      {options.length > 0 && <div className="unit-switch" role="group" aria-label="Count in">
+        <Flow active={counted?.key ?? ''} selector="[aria-pressed='true']" fill="var(--main)" radius={22} />
+        <button type="button" aria-pressed={!counted} onClick={() => countBy()}>{WEIGHT_NAMES[food.unit]}</button>
+        {options.map((o) => (
+          <button key={o.key} type="button" aria-pressed={counted?.key === o.key} onClick={() => countBy(o)}>{o.label}</button>
+        ))}
+      </div>}
       <div className="stepper-field">
         <div className="stepper">
           <Goo
@@ -400,37 +532,51 @@ export function PortionPicker({ food, amount, onChange }: { food: Food; amount: 
               return [circle(h / 2 + lean(-1), h / 2, h / 2 - 1), circle(w - h / 2 - lean(1), h / 2, h / 2 - 1), roundRect(h + 24, 4, w - 2 * h - 48, h - 8, 28), capsule(h / 2, h / 2, w - h / 2, h / 2, 6)];
             }}
           />
-          <Button className="stepper-btn" aria-label={`${STEP} ${food.unit} less`} disabled={amount <= 1} onClick={() => { nudge(-1); set(Math.max(1, toHundredths(amount - STEP))); }}>
+          <Button className="stepper-btn" aria-label={`${stepName} less`} disabled={typed <= least} onClick={() => { nudge(-1); set(less()); }}>
             <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" className="icon"><path d="M5 12h14" /></svg>
           </Button>
           <label className="stepper-amount">
             <span className="sr-only">Amount</span>
-            <input
-              inputMode="decimal" autoComplete="off" value={text} style={{ width: `${Math.max(2, text.length) + 0.5}ch` }}
-              aria-invalid={invalid ? true : undefined}
-              aria-describedby={[`${id}-unit`, hint && `${id}-hint`, invalid && `${id}-error`].filter(Boolean).join(' ')}
-              onFocus={(e) => e.currentTarget.select()}
-              onChange={(e) => {
-                setText(e.target.value);
-                onChange(parseNumber(e.target.value) ?? 0);
-              }}
-            />
-            <span id={`${id}-unit`}>{food.unit}</span>
+            {/* As wide as what is typed, so the number and its unit are centred together. */}
+            <span className="stepper-number" data-text={text}>
+              <input
+                inputMode="decimal" autoComplete="off" value={text}
+                aria-invalid={invalid ? true : undefined}
+                aria-describedby={[`${id}-unit`, hint && `${id}-hint`, invalid && `${id}-error`].filter(Boolean).join(' ')}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  report(parseNumber(e.target.value) ?? 0);
+                }}
+              />
+            </span>
+            <span id={`${id}-unit`}>{counted ? pieceName(counted.name, typed) : food.unit}</span>
           </label>
-          <Button className="stepper-btn" aria-label={`${STEP} ${food.unit} more`} onClick={() => { nudge(1); set(toHundredths(amount + STEP)); }}>
+          <Button className="stepper-btn" aria-label={`${stepName} more`} onClick={() => { nudge(1); set(more()); }}>
             <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" className="icon"><path d="M12 5v14M5 12h14" /></svg>
           </Button>
         </div>
-        {hint && <p id={`${id}-hint`} className="hint">{hint}</p>}
+        {hint && (
+          <div className="stepper-hint">
+            <p id={`${id}-hint`} className="hint">{hint}</p>
+            {counted && <Button variant="quiet" aria-label={`Change the size of one ${counted.name}`} onClick={() => setSizing(true)}>Change</Button>}
+          </div>
+        )}
         {invalid && <p id={`${id}-error`} className="error-text">Enter an amount above 0</p>}
       </div>
+      {counted && sizing && (
+        <PieceSize
+          key={counted.key} name={counted.name} each={counted.each} unit={food.unit} pack={food.pack} sizes={sizes} onChange={resize}
+          suggested={options.some((o) => o.key === counted.key && !o.known && o.each !== undefined && o.each === counted.each)}
+        />
+      )}
       <div className="shortcuts" role="group" aria-label="Common amounts">
-        <Flow active={shortcuts.find((s) => s.value === amount)?.label ?? ''} selector="[aria-pressed='true']" fill="var(--main)" radius={22} />
+        <Flow active={String(shortcuts.find((s) => s.value === typed)?.value ?? '')} selector="[aria-pressed='true']" fill="var(--main)" radius={22} />
         {shortcuts.map((s) => (
           <button
-            key={s.label} type="button" className="shortcut" aria-pressed={amount === s.value}
+            key={s.value} type="button" className="shortcut" aria-pressed={typed === s.value}
             onClick={(e) => {
-              if (amount !== s.value) feed(e.currentTarget);
+              if (typed !== s.value) feed(e.currentTarget);
               set(s.value);
               play(root.current?.querySelector('.nutrition-lead > .food-ball .emoji'), [
                 {}, { transform: 'scale(1.14) rotate(-5deg)', offset: 0.35 }, {},
@@ -442,6 +588,62 @@ export function PortionPicker({ food, amount, onChange }: { food: Food; amount: 
         ))}
       </div>
       <MicroList micros={amount > 0 ? scaleNutrition(food.per100, amount).micros : undefined} />
+    </div>
+  );
+}
+
+/** The weight of one piece, typed in or worked out from how many are in the pack. */
+function PieceSize({ name, each, unit, pack, sizes, suggested, onChange }: {
+  name: string; each: number | undefined; unit: Unit; pack: number | undefined;
+  /** Known weights to choose from. */
+  sizes: Size[];
+  /** The weight shown is a guess from the label. */
+  suggested: boolean; onChange(each: number | undefined): void;
+}) {
+  const [weight, setWeight] = useState(() => toInput(each));
+  const [inPack, setInPack] = useState(() => toInput(countInPack(pack, each)));
+  const bad = (text: string) => text.trim() !== '' && !((parseNumber(text) ?? 0) > 0);
+  return (
+    <div className="piece-size">
+      {sizes.length > 1 && (
+        <div className="shortcuts" role="group" aria-label={`Size of one ${name}`}>
+          <Flow active={String(each ?? '')} selector="[aria-pressed='true']" fill="var(--main)" radius={22} />
+          {sizes.map((s) => (
+            <button
+              key={s.label} type="button" className="shortcut" aria-pressed={each === s.amount}
+              onClick={() => { setWeight(toInput(s.amount)); setInPack(toInput(countInPack(pack, s.amount))); onChange(s.amount); }}
+            >
+              {capital(s.label)}, {formatAmount(s.amount)} {unit}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="piece-size-fields">
+        <Field
+          label={`Weight of one ${name}`} suffix={unit} inputMode="decimal" value={weight} error={bad(weight) ? 'Enter a weight above 0' : undefined}
+          onChange={(e) => {
+            const value = parseNumber(e.target.value) || undefined;
+            setWeight(e.target.value);
+            setInPack(toInput(countInPack(pack, value)));
+            onChange(value);
+          }}
+        />
+        {pack && (
+          <Field
+            label={`Number in the ${formatAmount(pack)} ${unit} pack`} inputMode="decimal" value={inPack} error={bad(inPack) ? 'Enter a number above 0' : undefined}
+            onChange={(e) => {
+              const count = parseNumber(e.target.value) || undefined;
+              const value = count && pack / count;
+              setInPack(e.target.value);
+              setWeight(toInput(value));
+              onChange(value);
+            }}
+          />
+        )}
+      </div>
+      <p className="hint">
+        {suggested ? `This is a guess from the label. Check that it fits one ${name}.` : sizes.length > 1 ? 'Choose a size, or enter the weight.' : pack ? 'Fill in either one.' : `Enter what one ${name} weighs.`}
+      </p>
     </div>
   );
 }
@@ -545,6 +747,11 @@ export function FoodForm({ initial, submitLabel, onSubmit }: FoodFormProps) {
     if (brand) food.brand = brand;
     if (initial?.barcode) food.barcode = initial.barcode;
     if (serving) food.serving = serving;
+    if (unit === initial?.unit) {
+      if (initial.pack) food.pack = initial.pack;
+      if (initial.piece) food.piece = initial.piece;
+    }
+    if (initial?.snack !== undefined) food.snack = initial.snack;
     void save.run(() => onSubmit(food));
   }
 

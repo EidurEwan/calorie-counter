@@ -167,3 +167,123 @@ describe('entries', () => {
     await expect(db.addEntry({ ...entry, kcal: -5 })).rejects.toThrow(RangeError);
   });
 });
+
+it('remembers what a food was counted in, until it is weighed or its unit changes', async () => {
+  const food = await db.addFood(oats);
+  const entry = await db.logFood(food, 25, noon, { count: 3, name: 'piece' });
+  expect(entry).toMatchObject({ amount: 25, kcal: 92.5, pieces: { count: 3, name: 'piece' } });
+  const piece = { name: 'piece', amount: 25 / 3 };
+  expect(await db.getFood(food.id)).toMatchObject({ lastAmount: 25, lastPieces: { count: 3, name: 'piece' }, piece });
+  expect(await db.addFood(oats)).toMatchObject({ piece, lastPieces: { count: 3 } });
+  await db.logFood(food, 40, noon);
+  const weighed = await db.getFood(food.id);
+  expect(weighed).toMatchObject({ lastAmount: 40, piece });
+  expect(weighed).not.toHaveProperty('lastPieces');
+  expect(await db.addFood({ ...oats, unit: 'ml' })).not.toHaveProperty('piece');
+  await expect(db.logFood(food, 25, noon, { count: 0, name: 'piece' })).rejects.toThrow(RangeError);
+});
+
+describe('logging a food again', () => {
+  const later = (minutes: number) => new Date(noon.getTime() + minutes * 60_000);
+
+  it('adds to one entry that day and still remembers the single amount', async () => {
+    const food = await db.addFood(oats);
+    const first = await db.logFoodAgain(food, 100, noon);
+    for (let i = 1; i < 5; i++) await db.logFoodAgain(food, 100, later(i));
+    const entries = await db.entriesFor(first.date);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ id: first.id, at: later(4).getTime(), amount: 500, kcal: 1850, nutrition: { kcal: 1850, protein: 65 } });
+    expect(await db.getFood(food.id)).toMatchObject({ lastAmount: 100 });
+  });
+
+  it('adds up counts, and falls back to the weight when only one part was counted', async () => {
+    const food = await db.addFood(oats);
+    await db.logFoodAgain(food, 20, noon, { count: 2, name: 'piece' });
+    expect(await db.logFoodAgain(food, 20, noon, { count: 2, name: 'piece' })).toMatchObject({ amount: 40, pieces: { count: 4, name: 'piece' } });
+    const weighed = await db.logFoodAgain(food, 15, noon);
+    expect(weighed.amount).toBe(55);
+    expect(weighed).not.toHaveProperty('pieces');
+  });
+
+  it('keeps other foods, other days and normal logging apart', async () => {
+    const [a, b] = [await db.addFood(oats), await db.addFood(apple)];
+    await db.logFoodAgain(a, 50, noon);
+    await db.logFoodAgain(b, 50, noon);
+    await db.logFoodAgain(a, 50, later(24 * 60));
+    expect(await db.entriesBetween('2026-05-10', '2026-05-11')).toHaveLength(3);
+    await db.logFood(a, 50, noon);
+    expect(await db.entriesFor('2026-05-10')).toHaveLength(3);
+  });
+});
+
+describe('weights', () => {
+  const profile: Profile = { sex: 'female', age: 30, heightCm: 170, weightKg: 65, activity: 'light', goal: 'lose' };
+
+  it('keeps everything saved by the version before the weight log', async () => {
+    const old = await new Promise<IDBDatabase>((done, fail) => {
+      const open = indexedDB.open('calorie-counter', 1);
+      open.onupgradeneeded = () => {
+        const d = open.result;
+        d.createObjectStore('profile');
+        d.createObjectStore('targets', { keyPath: 'startDate' });
+        const foods = d.createObjectStore('foods', { keyPath: 'id' });
+        foods.createIndex('barcode', 'barcode', { unique: true });
+        foods.createIndex('updatedAt', 'updatedAt');
+        d.createObjectStore('entries', { keyPath: 'id' }).createIndex('date', 'date');
+      };
+      open.onsuccess = () => done(open.result);
+      open.onerror = () => fail(open.error);
+    });
+    const food = { ...oats, id: 'f1', updatedAt: 1, lastAmount: 40 };
+    const entry = { id: 'e1', kind: 'quick', date: '2026-05-09', at: 5, name: 'Lunch', kcal: 500 };
+    const tx = old.transaction(['profile', 'targets', 'foods', 'entries'], 'readwrite');
+    tx.objectStore('profile').put(profile, 'me');
+    tx.objectStore('targets').put({ startDate: '2026-05-01', kcal: 1700 });
+    tx.objectStore('foods').put(food);
+    tx.objectStore('entries').put(entry);
+    await new Promise((done) => { tx.oncomplete = done; });
+    old.close();
+
+    expect(await db.readAll()).toEqual({
+      profile, targets: [{ startDate: '2026-05-01', kcal: 1700 }], foods: [food], entries: [entry], weights: [],
+    });
+    expect((await db.getFoodByBarcode(oats.barcode!))?.id).toBe('f1');
+    expect(await db.entriesFor('2026-05-09')).toHaveLength(1);
+    await db.saveWeight({ date: '2026-05-10', kg: 64 });
+    expect(await db.getWeights()).toEqual([{ date: '2026-05-10', kg: 64 }]);
+  });
+
+  it('keeps one a day, and the profile at the latest', async () => {
+    await db.saveSetup(profile, 1700, 115);
+    expect(await db.getWeights()).toEqual([{ date: '2026-05-10', kg: 65 }]); // From the setup.
+    await db.saveWeight({ date: '2026-05-10', kg: 64.6 });
+    await db.saveWeight({ date: '2026-05-02', kg: 66 });
+    expect((await db.getProfile())?.weightKg).toBe(64.6);
+    await db.saveWeight({ date: '2026-05-08', kg: 64.6 }, '2026-05-10'); // Moved to another day.
+    expect((await db.getWeights()).map((w) => w.date)).toEqual(['2026-05-02', '2026-05-08']);
+    await db.deleteWeight('2026-05-08');
+    expect((await db.getProfile())?.weightKg).toBe(66);
+    await db.saveSetup({ ...profile, weightKg: 66 }, 1650, 115); // The same weight is not a new weigh-in.
+    expect(await db.getWeights()).toHaveLength(1);
+    await db.saveGoalWeight(60);
+    expect((await db.getProfile())?.goalKg).toBe(60);
+    await db.saveGoalWeight(undefined);
+    expect(await db.getProfile()).not.toHaveProperty('goalKg');
+    await expect(db.saveWeight({ date: '2026-05-10', kg: 0 })).rejects.toThrow();
+  });
+});
+
+it('pins favourites, and keeps them pinned when they are logged or scanned again', async () => {
+  const a = await db.addFood(oats), b = await db.addFood(apple);
+  await db.setFavourite(a, true);
+  await db.setFavourite(b, true);
+  expect((await db.favouriteFoods()).map((f) => f.name)).toEqual(['Apple', 'Oats']);
+  await db.logFood(a, 40);
+  await db.addFood(oats);
+  expect((await db.favouriteFoods()).map((f) => f.id)).toContain(a.id);
+  await db.setFavourite(a, false);
+  expect((await db.favouriteFoods()).map((f) => f.id)).toEqual([b.id]);
+  // A listed food that was never logged can be pinned too.
+  await db.setFavourite({ ...apple, id: 'usda:9', source: 'usda', updatedAt: 0 }, true);
+  expect(await db.favouriteFoods()).toHaveLength(2);
+});

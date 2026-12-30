@@ -4,6 +4,7 @@
 html:has(.setup) { --top-color: var(--main); }
 html:has(.settings) { --top-color: var(--move); }
 html:has(.nutrients) { --top-color: var(--fat); }
+html:has(.weight) { --top-color: var(--carbs); }
 .scan-screen { --top-color: var(--main); }
 body::before, .scan-screen::before {
   content: '';
@@ -113,6 +114,9 @@ body[data-scrolled]::before, .scan-screen[data-scrolled]::before { opacity: 1; }
 .empty-blob { position: relative; isolation: isolate; display: grid; place-items: center; width: 190px; height: 124px; font-size: 3.625rem; }
 .timeline-empty { display: grid; justify-items: center; gap: var(--space-3); padding: 0 var(--space-5); text-align: center; text-wrap: balance; }
 
+/* With the padding of the last row, as far from the list as sections are from each other. */
+.today-weight { margin-top: var(--space-6); }
+
 /* Navigation: a solid dark bar that bulges up around the add button. The bar itself starts 32px down, see NavBar.tsx. */
 .nav-bar {
   position: fixed;
@@ -215,6 +219,8 @@ body[data-scrolled]::before, .scan-screen[data-scrolled]::before { opacity: 1; }
 /* The dark shape buds off the bar below, and the words follow. 24px of it hang down towards the bar: see Today.tsx. */
 .goo.toast-goo { bottom: -24px; }
 .toast-box > :not(.goo) { animation: fade 0.18s 0.2s ease-out backwards; }
+/* A message that takes over the bar of another: the bar is already there. */
+.toast-swapped > :not(.goo) { animation-delay: 0s; }
 .toast-leaving > :not(.goo) { opacity: 0; animation: none; }
 .toast-box p { min-width: 0; padding-block: var(--space-1); overflow-wrap: anywhere; }
 .toast-box .btn { flex: none; margin-right: calc(-1 * var(--space-3)); padding-inline: var(--space-4); border-radius: 18px; background: #fff; color: var(--accent); font-weight: 600; }

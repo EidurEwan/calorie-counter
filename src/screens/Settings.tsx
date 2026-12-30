@@ -4,13 +4,14 @@ import { parseBackup, toBackup, type BackupResult } from '../lib/backup';
 import { localDate, proteinFor, targetFor } from '../lib/calc';
 import { readAll, replaceAll } from '../lib/db';
 import { Sticker } from '../ui/Emoji';
-import { Button, Sheet, formatAmount, formatWhole, useSave } from '../ui';
+import { Button, RoundButton, Sheet, formatAmount, formatWhole, useSave } from '../ui';
 import { Fused, Wave } from '../ui/Goo';
 import { useCount } from '../ui/motion';
 import { goalEmoji, goalLabel, Setup, TargetStep } from './Setup';
 
 const LAST_BACKUP = 'calorie-counter:last-backup';
-const niceDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+/** Never split over two lines. */
+const niceDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/ /g, '\u00a0');
 
 const count = (n: number, one: string, many: string) => `${formatWhole(n)} ${n === 1 ? one : many}`;
 
@@ -59,7 +60,7 @@ export function Settings({ profile, targets, onChanged, onClose }: Props) {
         <Wave color="var(--move)" />
         <header className="page-head">
           <h1 ref={heading} tabIndex={-1}>Settings</h1>
-          <Button variant="quiet" onClick={onClose}>Close</Button>
+          <RoundButton icon="close" onClick={onClose} />
         </header>
         <div className="settings-about">
           <Sticker emoji={goalEmoji(profile.goal)} size="lg" />
@@ -160,7 +161,7 @@ function Backup({ onRestored }: { onRestored(): Promise<void> }) {
   return (
     <section className="stack">
       <h2>Backup</h2>
-      <p>Your log is stored only on this phone. A backup is a file with your foods, log, body details and targets.</p>
+      <p>Your log is stored only on this phone. A backup is a file with your foods, log, weights, body details and targets.</p>
       <p key={last} className={`settings-status${last ? ' done' : ''}${last !== lastAtOpening ? ' fresh' : ''}`}>
         <StatusIcon done={Boolean(last)} />
         {last ? `Last backup: ${niceDate(last)}` : 'No backup made on this phone yet'}
@@ -180,7 +181,7 @@ function Backup({ onRestored }: { onRestored(): Promise<void> }) {
           <div className="stack">
             <p>
               This backup from {niceDate(pending.exportedAt)} has {count(pending.data.entries.length, 'log entry', 'log entries')}{' '}
-              and {count(pending.data.foods.length, 'food', 'foods')}. It replaces your current log, foods and targets, which can’t be undone.
+              and {count(pending.data.foods.length, 'food', 'foods')}. It replaces your current log, foods, weights and targets, which can’t be undone.
             </p>
             {restore.error && <p className="error-text" role="alert">{restore.error}</p>}
             <Button
